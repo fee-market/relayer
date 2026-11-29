@@ -63,7 +63,6 @@
     "test:agreement": "tsx tools/agreement.test.ts",
     "test:sponsorset": "tsx tools/sponsorset.test.ts",
     "test:walletparity": "tsx tools/walletparity.test.ts",
-    "test:explorer": "tsx tools/explorer.test.ts",
     "test:alertsink": "tsx tools/alertsink.test.ts",
     "alerts:sink": "tsx tools/alertsink.ts",
     "canary": "tsx tools/canary.ts",

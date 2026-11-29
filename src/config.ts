@@ -123,8 +123,6 @@ export const config = {
   // --- monitoring ---
   // Bearer token for GET /metrics (Prometheus text format). Empty = /metrics is disabled (fail closed).
   metricsToken: process.env.METRICS_TOKEN ?? "",
-  // Etherscan v2 key for the wallet's history and usage reads (GET /explorer). Off (503) without it.
-  etherscanApiKey: process.env.ETHERSCAN_API_KEY ?? "",
   log: {
     // debug | info | warn | error
     level: env("LOG_LEVEL", "info"),

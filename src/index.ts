@@ -13,7 +13,6 @@ import { gate } from "./services/abuse.js";
 import { sponsoredEndpoint } from "./services/pipeline.js";
 import { getStoreSync } from "./lib/store.js";
 import { publicClient } from "./lib/clients.js";
-import { buildExplorerQuery, explorerFetch } from "./services/explorerProxy.js";
 import { asyncHandler, cors, errorHandler, rateLimit } from "./middleware.js";
 import { sanitizeRequestId, securityHeaders } from "./lib/security.js";
 import { logger, runWithRequestId } from "./lib/log.js";
@@ -210,14 +209,6 @@ const gasUsedWei = (r: { gasUsed: bigint; effectiveGasPrice: bigint }) => (r.gas
  *      The user-signed batch ends with registry.chargeUsage(subId, 1), run by the user's own account, so
  *      payment is atomic with the action and the relayer never reports usage itself.
  */
-/** Explorer reads for the wallet, so the app carries no explorer key. Allow-listed shapes only (services/explorerProxy.ts). */
-app.get("/explorer", rateLimit, asyncHandler(async (req, res) => {
-  const q = buildExplorerQuery(req.query as Record<string, unknown>);
-  if (typeof q === "string") return void res.status(400).json({ status: "0", message: q, result: [] });
-  const out = await explorerFetch(q);
-  res.status(out.status).type("application/json").send(out.body);
-}));
-
 app.post("/relay", rateLimit, sponsoredEndpoint(
   relayRequestSchema,
   (d) => `sub:${d.subscriptionId}`,
