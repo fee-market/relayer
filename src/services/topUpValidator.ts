@@ -1,7 +1,7 @@
 import { toFunctionSelector } from "viem";
-import { config } from "../config.js";
+import { config, PricingModel } from "../config.js";
 import { checkUserCanPay } from "./payment.js";
-import { isSubscriptionEnded, getPlan, getSubscription, type Plan, type Subscription } from "./registry.js";
+import { isSubscriptionEnded, getPlan, getSubscription, type Plan, type Subscription, wholePeriodsProblem } from "./registry.js";
 import { decodeBatch, decodeUint256PairCall, validateApproveCall, validateDelegationShape } from "./batchValidation.js";
 import type { ExecutionRequest } from "../types.js";
 
@@ -74,6 +74,12 @@ export async function validateTopUpRequest(req: ExecutionRequest): Promise<TopUp
   if (await isSubscriptionEnded(subscriptionId)) {
     return { ok: false, reason: "subscription has ended", subscriptionId };
   }
+  // A time plan is topped up in whole periods; a free one has nothing to add to (the registry refuses both).
+  if (plan.model === PricingModel.SUBSCRIPTION && plan.price === 0n) {
+    return { ok: false, reason: "a free time plan cannot be topped up: subscribe again when it ends", subscriptionId };
+  }
+  const notWhole = wholePeriodsProblem(plan, amount);
+  if (notWhole) return { ok: false, reason: notWhole, subscriptionId };
 
   if (executions.length === 2) {
     try {

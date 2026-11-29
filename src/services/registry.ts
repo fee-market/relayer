@@ -201,3 +201,14 @@ export async function checkSubscriptionFunds(
   }
   return { ok: true, plan, sub };
 }
+
+/**
+ * A time plan is paid in whole periods: registry version 4 refuses an amount with a part of a period in it (and a free time
+ * plan takes nothing). Returns what to answer, or null when the amount is fine, so the node refuses before any gas is spent.
+ * Other plans take any amount.
+ */
+export function wholePeriodsProblem(plan: Pick<Plan, "model" | "price">, amount: bigint): string | null {
+  if (plan.model !== PricingModel.SUBSCRIPTION) return null;
+  if (plan.price === 0n) return amount === 0n ? null : "a free time plan takes no payment";
+  return amount % plan.price === 0n ? null : `a time plan is paid in whole periods: ${amount} is not a multiple of the price ${plan.price}`;
+}

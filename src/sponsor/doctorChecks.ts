@@ -222,7 +222,16 @@ export function checkBalance(wei: bigint): Finding {
  * Whether subscribing through this node requires the sponsor agreement to be accepted on-chain. `version` is what
  * FeeMarketAgreements.currentVersion() answered: undefined when it could not be read.
  */
-export function checkAgreement(address: string | null, hasCode: boolean, version: bigint | undefined): Finding[] {
+export function checkAgreement(address: string | null, hasCode: boolean, version: bigint | undefined, registryRequires?: string | null): Finding[] {
+  // Registry version 4 refuses a subscribe that has not accepted the agreement in the contract IT names. A node that is not set
+  // to that same contract refuses the acceptance call as an unknown call, so nobody could subscribe through it.
+  const required = registryRequires && !/^0x0{40}$/i.test(registryRequires) ? registryRequires : null;
+  if (required && !address) {
+    return [fail(`the registry requires the sponsor agreement (${required}) but FEE_MARKET_AGREEMENTS is not set: nobody can subscribe through this node. Set FEE_MARKET_AGREEMENTS=${required}`)];
+  }
+  if (required && address && required.toLowerCase() !== address.toLowerCase()) {
+    return [fail(`FEE_MARKET_AGREEMENTS=${address} is not the contract the registry requires (${required}): subscriptions through this node would fail`)];
+  }
   if (!address) return [ok("sponsor agreement: not required (FEE_MARKET_AGREEMENTS is not set)")];
   if (!hasCode) return [fail(`FEE_MARKET_AGREEMENTS=${address} has no code: every subscription through this node would be refused`)];
   if (version === undefined) return [fail(`could not read FeeMarketAgreements at ${address}: subscriptions are refused while it cannot be read`)];

@@ -1,6 +1,6 @@
 import { toFunctionSelector } from "viem";
 import { config, PricingModel } from "../config.js";
-import { getPlan, type Plan } from "./registry.js";
+import { getPlan, wholePeriodsProblem, type Plan } from "./registry.js";
 import { checkUserCanPay } from "./payment.js";
 import { decodeBatch, decodeUint256PairCall, validateApproveCall, validateDelegationShape } from "./batchValidation.js";
 import { AGREEMENT_REQUIRED_REASON, AGREEMENT_UNREADABLE_REASON, currentAgreement, validateAcceptCall, type CurrentAgreement } from "./agreement.js";
@@ -82,6 +82,8 @@ export async function validateSubscribeRequest(req: SubscribeRequest): Promise<S
   if ((plan.model === PricingModel.BULK || plan.model === PricingModel.SUBSCRIPTION) && amount < plan.price) {
     return { ok: false, reason: `amount ${amount} is below plan price ${plan.price}` };
   }
+  const notWhole = wholePeriodsProblem(plan, amount);
+  if (notWhole) return { ok: false, reason: notWhole };
 
   // What comes before subscribe: the acceptance (when one is required) directly before it, and before that at most an approve.
   let before = executions.slice(0, -1);

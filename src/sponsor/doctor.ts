@@ -82,14 +82,16 @@ async function main() {
   add(...checkManagerState(paused as boolean | undefined, owner as string | undefined));
 
   const agreements = config.feeMarketAgreements;
+  // A registry from before version 4 has no such getter: it requires nothing.
+  const registryRequires = (await publicClient.readContract({ address: config.feeMarketRegistry, abi: feeMarketRegistryAbi, functionName: "agreements" }).catch(() => null)) as string | null;
   if (!agreements) {
-    add(...checkAgreement(null, false, undefined));
+    add(...checkAgreement(null, false, undefined, registryRequires));
   } else {
     const [code, version] = await Promise.all([
       publicClient.getCode({ address: agreements }).catch(() => undefined),
       publicClient.readContract({ address: agreements, abi: feeMarketAgreementsAbi, functionName: "currentVersion" }).catch(() => undefined),
     ]);
-    add(...checkAgreement(agreements, !!code && code !== "0x", version as bigint | undefined));
+    add(...checkAgreement(agreements, !!code && code !== "0x", version as bigint | undefined, registryRequires));
   }
 
   section("Relayer key");

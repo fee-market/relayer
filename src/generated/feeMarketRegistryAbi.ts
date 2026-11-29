@@ -97,30 +97,6 @@ export const feeMarketRegistryAbi = [
   },
   {
     "type": "function",
-    "name": "activeSubscriptionOf",
-    "inputs": [
-      {
-        "name": "_user",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "_sponsorId",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
     "name": "addRelayer",
     "inputs": [
       {
@@ -139,6 +115,19 @@ export const feeMarketRegistryAbi = [
   },
   {
     "type": "function",
+    "name": "agreements",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "bulkCarry",
     "inputs": [
       {
@@ -152,40 +141,6 @@ export const feeMarketRegistryAbi = [
         "name": "",
         "type": "uint256",
         "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "canSponsor",
-    "inputs": [
-      {
-        "name": "_subscriptionId",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "_user",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "_txns",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "ok",
-        "type": "bool",
-        "internalType": "bool"
-      },
-      {
-        "name": "reason",
-        "type": "bytes4",
-        "internalType": "bytes4"
       }
     ],
     "stateMutability": "view"
@@ -298,25 +253,6 @@ export const feeMarketRegistryAbi = [
   },
   {
     "type": "function",
-    "name": "depositRoom",
-    "inputs": [
-      {
-        "name": "_token",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
     "name": "earnings",
     "inputs": [
       {
@@ -386,25 +322,6 @@ export const feeMarketRegistryAbi = [
       },
       {
         "name": "_account",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bool",
-        "internalType": "bool"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "isSolvent",
-    "inputs": [
-      {
-        "name": "_token",
         "type": "address",
         "internalType": "address"
       }
@@ -616,25 +533,6 @@ export const feeMarketRegistryAbi = [
   },
   {
     "type": "function",
-    "name": "planCountOf",
-    "inputs": [
-      {
-        "name": "_sponsorId",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
     "name": "plans",
     "inputs": [
       {
@@ -683,64 +581,6 @@ export const feeMarketRegistryAbi = [
         "name": "active",
         "type": "bool",
         "internalType": "bool"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "plansOf",
-    "inputs": [
-      {
-        "name": "_sponsorId",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "_offset",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "_limit",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "ids",
-        "type": "uint256[]",
-        "internalType": "uint256[]"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "quoteRefund",
-    "inputs": [
-      {
-        "name": "_subscriptionId",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "amount",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "availableNow",
-        "type": "bool",
-        "internalType": "bool"
-      },
-      {
-        "name": "availableAt",
-        "type": "uint256",
-        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
@@ -929,6 +769,19 @@ export const feeMarketRegistryAbi = [
       }
     ],
     "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "setAgreements",
+    "inputs": [
+      {
+        "name": "_agreements",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -1124,92 +977,6 @@ export const feeMarketRegistryAbi = [
   },
   {
     "type": "function",
-    "name": "sponsorDetails",
-    "inputs": [
-      {
-        "name": "_sponsorId",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "d",
-        "type": "tuple",
-        "internalType": "struct IFeeMarket.SponsorDetails",
-        "components": [
-          {
-            "name": "id",
-            "type": "uint256",
-            "internalType": "uint256"
-          },
-          {
-            "name": "payoutAddress",
-            "type": "address",
-            "internalType": "address"
-          },
-          {
-            "name": "relayer",
-            "type": "address",
-            "internalType": "address"
-          },
-          {
-            "name": "metadataURI",
-            "type": "string",
-            "internalType": "string"
-          },
-          {
-            "name": "status",
-            "type": "uint8",
-            "internalType": "enum IFeeMarket.VerificationStatus"
-          },
-          {
-            "name": "active",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "serving",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "metadataHash",
-            "type": "bytes32",
-            "internalType": "bytes32"
-          },
-          {
-            "name": "verifiedMetadataHash",
-            "type": "bytes32",
-            "internalType": "bytes32"
-          },
-          {
-            "name": "caveatsRoot",
-            "type": "bytes32",
-            "internalType": "bytes32"
-          },
-          {
-            "name": "endpoint",
-            "type": "string",
-            "internalType": "string"
-          },
-          {
-            "name": "relayerCount",
-            "type": "uint256",
-            "internalType": "uint256"
-          },
-          {
-            "name": "planCount",
-            "type": "uint256",
-            "internalType": "uint256"
-          }
-        ]
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
     "name": "sponsorEndpoint",
     "inputs": [
       {
@@ -1262,97 +1029,6 @@ export const feeMarketRegistryAbi = [
         "name": "active",
         "type": "bool",
         "internalType": "bool"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "sponsorsPage",
-    "inputs": [
-      {
-        "name": "_offset",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "_limit",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "page",
-        "type": "tuple[]",
-        "internalType": "struct IFeeMarket.SponsorDetails[]",
-        "components": [
-          {
-            "name": "id",
-            "type": "uint256",
-            "internalType": "uint256"
-          },
-          {
-            "name": "payoutAddress",
-            "type": "address",
-            "internalType": "address"
-          },
-          {
-            "name": "relayer",
-            "type": "address",
-            "internalType": "address"
-          },
-          {
-            "name": "metadataURI",
-            "type": "string",
-            "internalType": "string"
-          },
-          {
-            "name": "status",
-            "type": "uint8",
-            "internalType": "enum IFeeMarket.VerificationStatus"
-          },
-          {
-            "name": "active",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "serving",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "metadataHash",
-            "type": "bytes32",
-            "internalType": "bytes32"
-          },
-          {
-            "name": "verifiedMetadataHash",
-            "type": "bytes32",
-            "internalType": "bytes32"
-          },
-          {
-            "name": "caveatsRoot",
-            "type": "bytes32",
-            "internalType": "bytes32"
-          },
-          {
-            "name": "endpoint",
-            "type": "string",
-            "internalType": "string"
-          },
-          {
-            "name": "relayerCount",
-            "type": "uint256",
-            "internalType": "uint256"
-          },
-          {
-            "name": "planCount",
-            "type": "uint256",
-            "internalType": "uint256"
-          }
-        ]
       }
     ],
     "stateMutability": "view"
@@ -1455,166 +1131,6 @@ export const feeMarketRegistryAbi = [
   },
   {
     "type": "function",
-    "name": "subscriptionCountOf",
-    "inputs": [
-      {
-        "name": "_user",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "subscriptionDetails",
-    "inputs": [
-      {
-        "name": "_subscriptionId",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "d",
-        "type": "tuple",
-        "internalType": "struct IFeeMarket.SubscriptionDetails",
-        "components": [
-          {
-            "name": "planId",
-            "type": "uint256",
-            "internalType": "uint256"
-          },
-          {
-            "name": "sponsorId",
-            "type": "uint256",
-            "internalType": "uint256"
-          },
-          {
-            "name": "user",
-            "type": "address",
-            "internalType": "address"
-          },
-          {
-            "name": "paymentToken",
-            "type": "address",
-            "internalType": "address"
-          },
-          {
-            "name": "model",
-            "type": "uint8",
-            "internalType": "enum IFeeMarket.PricingModel"
-          },
-          {
-            "name": "sponsorStatus",
-            "type": "uint8",
-            "internalType": "enum IFeeMarket.VerificationStatus"
-          },
-          {
-            "name": "planActive",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "sponsorActive",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "serving",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "ended",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "balance",
-            "type": "uint256",
-            "internalType": "uint256"
-          },
-          {
-            "name": "pendingEarned",
-            "type": "uint256",
-            "internalType": "uint256"
-          },
-          {
-            "name": "refundable",
-            "type": "uint256",
-            "internalType": "uint256"
-          },
-          {
-            "name": "txnsLeft",
-            "type": "uint256",
-            "internalType": "uint256"
-          },
-          {
-            "name": "expiry",
-            "type": "uint256",
-            "internalType": "uint256"
-          },
-          {
-            "name": "txnsUsed",
-            "type": "uint256",
-            "internalType": "uint256"
-          },
-          {
-            "name": "earned",
-            "type": "uint256",
-            "internalType": "uint256"
-          },
-          {
-            "name": "deposited",
-            "type": "uint256",
-            "internalType": "uint256"
-          },
-          {
-            "name": "refunded",
-            "type": "uint256",
-            "internalType": "uint256"
-          },
-          {
-            "name": "refundRequestedAt",
-            "type": "uint256",
-            "internalType": "uint256"
-          },
-          {
-            "name": "refundClaimableAt",
-            "type": "uint256",
-            "internalType": "uint256"
-          },
-          {
-            "name": "leaveNow",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "termsChanged",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "currentTerms",
-            "type": "bytes32",
-            "internalType": "bytes32"
-          }
-        ]
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
     "name": "subscriptionEnded",
     "inputs": [
       {
@@ -1667,25 +1183,6 @@ export const feeMarketRegistryAbi = [
         "name": "expiry",
         "type": "uint256",
         "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "subscriptionsOf",
-    "inputs": [
-      {
-        "name": "_user",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256[]",
-        "internalType": "uint256[]"
       }
     ],
     "stateMutability": "view"
@@ -1815,110 +1312,6 @@ export const feeMarketRegistryAbi = [
   },
   {
     "type": "function",
-    "name": "verifiedSponsorCount",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "verifiedSponsorsPage",
-    "inputs": [
-      {
-        "name": "_offset",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "_limit",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "page",
-        "type": "tuple[]",
-        "internalType": "struct IFeeMarket.SponsorDetails[]",
-        "components": [
-          {
-            "name": "id",
-            "type": "uint256",
-            "internalType": "uint256"
-          },
-          {
-            "name": "payoutAddress",
-            "type": "address",
-            "internalType": "address"
-          },
-          {
-            "name": "relayer",
-            "type": "address",
-            "internalType": "address"
-          },
-          {
-            "name": "metadataURI",
-            "type": "string",
-            "internalType": "string"
-          },
-          {
-            "name": "status",
-            "type": "uint8",
-            "internalType": "enum IFeeMarket.VerificationStatus"
-          },
-          {
-            "name": "active",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "serving",
-            "type": "bool",
-            "internalType": "bool"
-          },
-          {
-            "name": "metadataHash",
-            "type": "bytes32",
-            "internalType": "bytes32"
-          },
-          {
-            "name": "verifiedMetadataHash",
-            "type": "bytes32",
-            "internalType": "bytes32"
-          },
-          {
-            "name": "caveatsRoot",
-            "type": "bytes32",
-            "internalType": "bytes32"
-          },
-          {
-            "name": "endpoint",
-            "type": "string",
-            "internalType": "string"
-          },
-          {
-            "name": "relayerCount",
-            "type": "uint256",
-            "internalType": "uint256"
-          },
-          {
-            "name": "planCount",
-            "type": "uint256",
-            "internalType": "uint256"
-          }
-        ]
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
     "name": "verifySponsor",
     "inputs": [
       {
@@ -1939,6 +1332,19 @@ export const feeMarketRegistryAbi = [
     ],
     "outputs": [],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "viewsContract",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -1975,6 +1381,19 @@ export const feeMarketRegistryAbi = [
     ],
     "outputs": [],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "event",
+    "name": "AgreementsSet",
+    "inputs": [
+      {
+        "name": "agreements",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
   },
   {
     "type": "event",
@@ -2662,6 +2081,11 @@ export const feeMarketRegistryAbi = [
   },
   {
     "type": "error",
+    "name": "AgreementNotAccepted",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "ArrayLengthMismatch",
     "inputs": []
   },
@@ -2861,5 +2285,638 @@ export const feeMarketRegistryAbi = [
     "type": "error",
     "name": "UseVerifySponsor",
     "inputs": []
+  },
+  {
+    "type": "function",
+    "name": "activeSubscriptionOf",
+    "inputs": [
+      {
+        "name": "_user",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "_sponsorId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "canSponsor",
+    "inputs": [
+      {
+        "name": "_subscriptionId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "_user",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "_txns",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "ok",
+        "type": "bool",
+        "internalType": "bool"
+      },
+      {
+        "name": "reason",
+        "type": "bytes4",
+        "internalType": "bytes4"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "depositRoom",
+    "inputs": [
+      {
+        "name": "_token",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "isSolvent",
+    "inputs": [
+      {
+        "name": "_token",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "planCountOf",
+    "inputs": [
+      {
+        "name": "_sponsorId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "plansOf",
+    "inputs": [
+      {
+        "name": "_sponsorId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "_offset",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "_limit",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "ids",
+        "type": "uint256[]",
+        "internalType": "uint256[]"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "quoteRefund",
+    "inputs": [
+      {
+        "name": "_subscriptionId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "amount",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "availableNow",
+        "type": "bool",
+        "internalType": "bool"
+      },
+      {
+        "name": "availableAt",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "sponsorDetails",
+    "inputs": [
+      {
+        "name": "_sponsorId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "d",
+        "type": "tuple",
+        "internalType": "struct IFeeMarket.SponsorDetails",
+        "components": [
+          {
+            "name": "id",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "payoutAddress",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "relayer",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "metadataURI",
+            "type": "string",
+            "internalType": "string"
+          },
+          {
+            "name": "status",
+            "type": "uint8",
+            "internalType": "enum IFeeMarket.VerificationStatus"
+          },
+          {
+            "name": "active",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "serving",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "metadataHash",
+            "type": "bytes32",
+            "internalType": "bytes32"
+          },
+          {
+            "name": "verifiedMetadataHash",
+            "type": "bytes32",
+            "internalType": "bytes32"
+          },
+          {
+            "name": "caveatsRoot",
+            "type": "bytes32",
+            "internalType": "bytes32"
+          },
+          {
+            "name": "endpoint",
+            "type": "string",
+            "internalType": "string"
+          },
+          {
+            "name": "relayerCount",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "planCount",
+            "type": "uint256",
+            "internalType": "uint256"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "sponsorsPage",
+    "inputs": [
+      {
+        "name": "_offset",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "_limit",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "page",
+        "type": "tuple[]",
+        "internalType": "struct IFeeMarket.SponsorDetails[]",
+        "components": [
+          {
+            "name": "id",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "payoutAddress",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "relayer",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "metadataURI",
+            "type": "string",
+            "internalType": "string"
+          },
+          {
+            "name": "status",
+            "type": "uint8",
+            "internalType": "enum IFeeMarket.VerificationStatus"
+          },
+          {
+            "name": "active",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "serving",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "metadataHash",
+            "type": "bytes32",
+            "internalType": "bytes32"
+          },
+          {
+            "name": "verifiedMetadataHash",
+            "type": "bytes32",
+            "internalType": "bytes32"
+          },
+          {
+            "name": "caveatsRoot",
+            "type": "bytes32",
+            "internalType": "bytes32"
+          },
+          {
+            "name": "endpoint",
+            "type": "string",
+            "internalType": "string"
+          },
+          {
+            "name": "relayerCount",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "planCount",
+            "type": "uint256",
+            "internalType": "uint256"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "subscriptionCountOf",
+    "inputs": [
+      {
+        "name": "_user",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "subscriptionDetails",
+    "inputs": [
+      {
+        "name": "_subscriptionId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "d",
+        "type": "tuple",
+        "internalType": "struct IFeeMarket.SubscriptionDetails",
+        "components": [
+          {
+            "name": "planId",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "sponsorId",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "user",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "paymentToken",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "model",
+            "type": "uint8",
+            "internalType": "enum IFeeMarket.PricingModel"
+          },
+          {
+            "name": "sponsorStatus",
+            "type": "uint8",
+            "internalType": "enum IFeeMarket.VerificationStatus"
+          },
+          {
+            "name": "planActive",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "sponsorActive",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "serving",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "ended",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "balance",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "pendingEarned",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "refundable",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "txnsLeft",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "expiry",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "txnsUsed",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "earned",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "deposited",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "refunded",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "refundRequestedAt",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "refundClaimableAt",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "leaveNow",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "termsChanged",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "currentTerms",
+            "type": "bytes32",
+            "internalType": "bytes32"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "subscriptionsOf",
+    "inputs": [
+      {
+        "name": "_user",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256[]",
+        "internalType": "uint256[]"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "verifiedSponsorCount",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "verifiedSponsorsPage",
+    "inputs": [
+      {
+        "name": "_offset",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "_limit",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "page",
+        "type": "tuple[]",
+        "internalType": "struct IFeeMarket.SponsorDetails[]",
+        "components": [
+          {
+            "name": "id",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "payoutAddress",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "relayer",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "metadataURI",
+            "type": "string",
+            "internalType": "string"
+          },
+          {
+            "name": "status",
+            "type": "uint8",
+            "internalType": "enum IFeeMarket.VerificationStatus"
+          },
+          {
+            "name": "active",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "serving",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "metadataHash",
+            "type": "bytes32",
+            "internalType": "bytes32"
+          },
+          {
+            "name": "verifiedMetadataHash",
+            "type": "bytes32",
+            "internalType": "bytes32"
+          },
+          {
+            "name": "caveatsRoot",
+            "type": "bytes32",
+            "internalType": "bytes32"
+          },
+          {
+            "name": "endpoint",
+            "type": "string",
+            "internalType": "string"
+          },
+          {
+            "name": "relayerCount",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "planCount",
+            "type": "uint256",
+            "internalType": "uint256"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "view"
   }
 ] as const;

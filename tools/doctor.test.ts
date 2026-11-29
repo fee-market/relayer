@@ -147,5 +147,21 @@ test("the sponsor agreement: off, not published yet, required, and the two ways 
   assert.deepEqual(levels(checkAgreement(A, true, undefined)), ["fail"], "a contract that cannot be read");
 });
 
+test("the sponsor agreement: a registry that requires it must find this node set to the same contract", () => {
+  const A = "0x00000000000000000000000000000000000a9ee5", B = "0x00000000000000000000000000000000000b0b0b", ZERO = "0x" + "00".repeat(20);
+  // Registry version 4 names the contract. A node not set to it refuses the acceptance call, so nobody could subscribe through it.
+  const unset = checkAgreement(null, false, undefined, A);
+  assert.deepEqual(levels(unset), ["fail"]);
+  assert.match(unset[0].msg, /registry requires the sponsor agreement .* FEE_MARKET_AGREEMENTS is not set.*Set FEE_MARKET_AGREEMENTS=0x0+a9ee5/);
+  const other = checkAgreement(B, true, 1n, A);
+  assert.deepEqual(levels(other), ["fail"]);
+  assert.match(other[0].msg, /is not the contract the registry requires/);
+  assert.deepEqual(levels(checkAgreement(A.toUpperCase().replace("0X", "0x"), true, 1n, A)), ["ok"], "the same contract, whatever the letter case");
+  // A registry that requires nothing (zero address), or one from before version 4 (no getter): as before.
+  assert.deepEqual(levels(checkAgreement(null, false, undefined, ZERO)), ["ok"]);
+  assert.deepEqual(levels(checkAgreement(null, false, undefined, null)), ["ok"]);
+  assert.deepEqual(levels(checkAgreement(A, true, 2n, null)), ["ok"]);
+});
+
 console.log(`\n${passed}/${total} passed`);
 if (passed !== total) process.exitCode = 1;

@@ -182,6 +182,41 @@ await test("subscribe: missing allowance is refused unless the batch approves fi
   assert.equal(r.ok, true, reason(r));
 });
 
+// A time plan is paid in whole periods (registry version 4 refuses anything else). The node says so before any gas is spent.
+const TIME_PLAN = { model: 2, price: 30_000_000n, quota: 0n, period: 2_592_000n };
+await test("subscribe: a time plan takes whole periods; a part of a period is refused", async () => {
+  reset();
+  chain.plans.set(1n, { ...chain.plans.get(1n)!, ...TIME_PLAN });
+  chain.tokenBalance = 200_000_000n;
+  chain.allowance = 200_000_000n;
+  for (const whole of [30_000_000n, 90_000_000n]) {
+    const r = await validateSubscribeRequest(request(OWNER, [subscribe(1n, whole)]));
+    assert.equal(r.ok, true, `${whole}: ${reason(r)}`);
+  }
+  assert.match(reason(await validateSubscribeRequest(request(OWNER, [subscribe(1n, 40_000_000n)]))), /whole periods: 40000000 is not a multiple of the price 30000000/);
+  assert.match(reason(await validateSubscribeRequest(request(OWNER, [subscribe(1n, 20_000_000n)]))), /below plan price/, "less than one period keeps its own reason");
+});
+await test("subscribe: a free time plan takes no payment; other plans still take any amount", async () => {
+  reset();
+  chain.plans.set(1n, { ...chain.plans.get(1n)!, ...TIME_PLAN, price: 0n });
+  assert.equal((await validateSubscribeRequest(request(OWNER, [subscribe(1n, 0n)]))).ok, true);
+  assert.match(reason(await validateSubscribeRequest(request(OWNER, [subscribe(1n, 5n)]))), /free time plan takes no payment/);
+  reset(); // pay as you go
+  assert.equal((await validateSubscribeRequest(request(OWNER, [subscribe(1n, 50_001n)]))).ok, true);
+});
+await test("topup: a time plan is topped up in whole periods, and a free one not at all", async () => {
+  reset();
+  chain.plans.set(1n, { ...chain.plans.get(1n)!, ...TIME_PLAN });
+  chain.tokenBalance = 200_000_000n;
+  chain.allowance = 200_000_000n;
+  const r = await validateTopUpRequest(request(OWNER, [topUp(7n, 60_000_000n)]));
+  assert.equal(r.ok, true, reason(r));
+  assert.match(reason(await validateTopUpRequest(request(OWNER, [topUp(7n, 45_000_000n)]))), /whole periods: 45000000 is not a multiple/);
+  assert.match(reason(await validateTopUpRequest(request(OWNER, [topUp(7n, 100_000n)]))), /whole periods/);
+  chain.plans.set(1n, { ...chain.plans.get(1n)!, ...TIME_PLAN, price: 0n });
+  assert.match(reason(await validateTopUpRequest(request(OWNER, [topUp(7n, 100_000n)]))), /free time plan cannot be topped up/);
+});
+
 // ------------------------------------------------------------------------------------------ /relay funds
 await test("relay: a subscription with escrow is accepted", async () => {
   reset();
