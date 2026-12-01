@@ -194,6 +194,25 @@ export function decodeUint256PairCall(
   return decodeAbiParameters([{ type: "uint256" }, { type: "uint256" }], args) as [bigint, bigint];
 }
 
+/** The same for `fn(uint256,uint256,uint256)`: switchPlan(subscriptionId, newPlanId, target). */
+export function decodeUint256TripleCall(
+  exec: Execution,
+  expectedTarget: Address,
+  expectedSelector: `0x${string}`,
+  label: string,
+): [bigint, bigint, bigint] {
+  if (getAddress(exec.target) !== getAddress(expectedTarget)) {
+    throw new Error(`call target is not this sponsor's FeeMarketRegistry`);
+  }
+  if (exec.value !== 0n) throw new Error(`${label} call must not send value`);
+  if (size(exec.callData) < 4 || slice(exec.callData, 0, 4).toLowerCase() !== expectedSelector.toLowerCase()) {
+    throw new Error(`call is not ${label}`);
+  }
+  const args = slice(exec.callData, 4);
+  if (size(args) !== 96) throw new Error("unexpected argument length");
+  return decodeAbiParameters([{ type: "uint256" }, { type: "uint256" }, { type: "uint256" }], args) as [bigint, bigint, bigint];
+}
+
 /** Validates a preceding approve() call targets the plan's own payment token, spender = registry. */
 export function validateApproveCall(exec: Execution, plan: Plan): void {
   if (getAddress(exec.target) !== getAddress(plan.paymentToken)) {

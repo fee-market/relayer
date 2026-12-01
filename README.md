@@ -161,6 +161,7 @@ See [COMMANDS.md](COMMANDS.md) for the full list (proxy, rotate, withdraw, tests
 | `POST /relay` | Redeem a sponsored user batch |
 | `POST /subscribe` | Bootstrap subscription |
 | `POST /topup` | Add escrow |
+| `POST /switch` | Move a subscription to another of your plans, carrying its unspent balance |
 | `GET /admin/` | Token-gated dashboard |
 
 Common responses: `200` · `422` validation · `429` rate limit · `503` busy/low balance · `504` sent, not yet confirmed.
@@ -187,6 +188,16 @@ With `FEE_MARKET_AGREEMENTS` set and a version published there, `/subscribe` tak
 
 The contract checks the signature itself; a bad one makes the batch fail in the node's simulation, before any gas is spent.
 `/topup` and `/relay` are not affected.
+
+`POST /switch` changes a subscriber's plan in one transaction (`registry.switchPlan`, registry version 4). What the old
+subscription has not spent carries over to the new one and only the difference is taken from the user, instead of a
+second full payment while the first sits in escrow. The batch is `[switchPlan(subscriptionId, newPlanId, target)]` or
+`[approve, switchPlan]`, with `agreements.accept(newPlanId, …)` directly before `switchPlan` when the agreement is
+required. It must come from the subscription's owner, between two of your plans in the same token. `target` is what the
+new subscription starts with: whole bundles or periods on a plan sold that way, and at least as many as the old balance
+pays for. The answer names the new subscription (`subscriptionId`) and the old one (`fromSubscriptionId`). A switch runs
+under the same per-subscription lock as `/relay`. It earns you nothing and costs you its gas, so one account gets
+`SWITCHES_PER_DAY` of them in 24 hours (default 4; 0 = off), after which the answer is 429 with `Retry-After`.
 
 ## Ops notes
 

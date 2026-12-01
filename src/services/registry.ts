@@ -203,6 +203,19 @@ export async function checkSubscriptionFunds(
 }
 
 /**
+ * What a subscription holds that is still the subscriber's: its balance less what a time plan has earned but not yet
+ * collected. This is what a plan switch carries over. A registry without the quote falls back to the plain balance.
+ */
+export async function heldBySubscriber(id: bigint, balance: bigint): Promise<bigint> {
+  try {
+    const q = (await publicClient.readContract({ address: config.feeMarketRegistry, abi: feeMarketRegistryAbi, functionName: "quoteRefund", args: [id] })) as readonly [bigint, boolean, bigint];
+    return q[0];
+  } catch {
+    return balance;
+  }
+}
+
+/**
  * A time plan is paid in whole periods: registry version 4 refuses an amount with a part of a period in it (and a free time
  * plan takes nothing). Returns what to answer, or null when the amount is fine, so the node refuses before any gas is spent.
  * Other plans take any amount.

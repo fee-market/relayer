@@ -61,6 +61,7 @@
     "test:profit": "tsx tools/profit.test.ts",
     "test:timeplans": "tsx tools/timeplans.test.ts",
     "test:agreement": "tsx tools/agreement.test.ts",
+    "test:switch": "tsx tools/switch.test.ts",
     "test:sponsorset": "tsx tools/sponsorset.test.ts",
     "test:walletparity": "tsx tools/walletparity.test.ts",
     "test:alertsink": "tsx tools/alertsink.test.ts",

@@ -4,6 +4,7 @@ import { relayRequestSchema, subscribeRequestSchema, topUpRequestSchema, type Ex
 import { validateRelayRequest } from "./services/validator.js";
 import { validateSubscribeRequest } from "./services/subscribeValidator.js";
 import { validateTopUpRequest } from "./services/topUpValidator.js";
+import { SWITCH_LIMIT_REASON, switchBudget, switchSubscriptionId, validateSwitchRequest } from "./services/switchValidator.js";
 import { validateAuthorization } from "./services/authorization.js";
 import { findSubscriptionId, preflight, redeemAndConfirm, relayerAddress, suggestedGasCap } from "./services/redeemer.js";
 import { alert } from "./services/alerts.js";
@@ -125,7 +126,7 @@ app.get("/health", rateLimit, asyncHandler(async (_req, res) => {
 interface Ctx {
   subscriptionId?: string;
   delegator?: string;
-  label: string; // "redemption" | "subscribe" | "topUp", used in error text
+  label: string; // "redemption" | "subscribe" | "topUp" | "switch", used in error text
   plan?: Plan; // set for /relay: the plan whose per-request price the profit guard compares gas against
   /** Called once the transaction is out, whatever becomes of it (mined, reverted, not confirmed yet): the gas is committed. */
   onBroadcast?: () => void;
@@ -293,6 +294,53 @@ app.post("/topup", rateLimit, sponsoredEndpoint(
       redeemTx: done.hash,
       subscriptionId,
       amount: validation.amount?.toString(),
+      gasUsed: done.receipt.gasUsed.toString(),
+    });
+  },
+));
+
+/**
+ * POST /switch
+ * Moves a subscriber to another of this sponsor's plans in one transaction (registry.switchPlan, registry version 4),
+ * also 0-native-balance: what the old subscription has not spent carries over and only the difference is taken from the
+ * user. The batch must be exactly [switchPlan] or [approve, switchPlan] (with the agreement acceptance before switchPlan
+ * when one is required), by the subscription's own owner, between two of THIS sponsor's plans in the same token
+ * (switchValidator.ts). Requests for one subscription run one at a time, so a switch never races a send on it. A switch
+ * earns the sponsor nothing, so one account gets SWITCHES_PER_DAY of them.
+ */
+app.post("/switch", rateLimit, sponsoredEndpoint(
+  topUpRequestSchema,
+  (d, delegator) => {
+    const id = switchSubscriptionId(d.executionCallData);
+    return id === null ? `user:${delegator.toLowerCase()}` : `sub:${id}`;
+  },
+  async (switchReq, delegator, res) => {
+    const validation = await validateSwitchRequest(switchReq);
+    const fromSubscriptionId = validation.subscriptionId?.toString();
+    if (!validation.ok) {
+      record({ outcome: "rejected", subscriptionId: fromSubscriptionId, delegator, reason: validation.reason });
+      return void res.status(422).json({ ok: false, error: validation.reason });
+    }
+    const wait = switchBudget.retryAfterSec(delegator);
+    if (wait > 0) {
+      record({ outcome: "rejected", subscriptionId: fromSubscriptionId, delegator, reason: SWITCH_LIMIT_REASON });
+      res.setHeader("Retry-After", String(wait));
+      return void res.status(429).json({ ok: false, error: SWITCH_LIMIT_REASON, retryAfterSec: wait });
+    }
+    const done = await executeSponsored(res, switchReq, {
+      subscriptionId: fromSubscriptionId, delegator, label: "switch",
+      onBroadcast: () => switchBudget.count(delegator),
+    });
+    if (!done) return;
+    const subscriptionId = findSubscriptionId(done.receipt.logs);
+    noteSubscription(subscriptionId, validation.plan);
+    record({ outcome: "success", subscriptionId: subscriptionId?.toString(), delegator, redeemTx: done.hash, gasUsedWei: gasUsedWei(done.receipt) });
+    res.json({
+      ok: true,
+      redeemTx: done.hash,
+      subscriptionId: subscriptionId?.toString(),
+      fromSubscriptionId,
+      planId: validation.newPlanId?.toString(),
       gasUsed: done.receipt.gasUsed.toString(),
     });
   },

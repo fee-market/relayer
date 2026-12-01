@@ -238,6 +238,9 @@ export const config = {
     // How often the node collects what its time-plan subscribers have accrued (registry.settleMany). A time plan earns
     // by the clock, but the money only moves to the sponsor's withdrawable earnings when someone settles. 0 = off.
     settleIntervalMs: Number(env("SETTLE_INTERVAL_MS", "86400000")),
+    // The most plan switches (/switch) one account may have sponsored in any 24 hours. A switch earns the sponsor
+    // nothing and costs it gas, so it is bounded. 0 = off. Counted per node process, and forgotten on a restart.
+    switchesPerDay: Number(env("SWITCHES_PER_DAY", "4")),
   },
 } as const;
 
