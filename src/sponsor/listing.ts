@@ -97,6 +97,7 @@ export function economicsProblems(e: PlanEconomics): string[] {
   const price = BigInt(e.price);
   if (e.model !== 0 && e.model !== 1 && e.model !== 2) out.push("model must be 0 (per transaction), 1 (bulk) or 2 (subscription)");
   if (price > (1n << 128n) - 1n) out.push("price is above the registry's ceiling of 2^128 - 1");
+  if (BigInt(e.quota) > (1n << 128n) - 1n) out.push("quota is above the registry's ceiling of 2^128 - 1");
   if (e.model === 1 && BigInt(e.quota) === 0n) out.push("a bulk plan needs a quota above 0");
   if (e.model === 2 && BigInt(e.period) < 3600n) out.push("a subscription period must be at least one hour");
   return out;

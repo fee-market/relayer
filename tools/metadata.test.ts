@@ -157,6 +157,8 @@ test("plan terms the registry would refuse are reported before anything is sent"
   const ok = { paymentToken: "0x" + "11".repeat(20), model: 1, price: "100", quota: "10", period: "0" };
   assert.deepEqual(economicsProblems(ok), []);
   assert.match(economicsProblems({ ...ok, price: (2n ** 128n).toString() }).join(), /ceiling/);
+  assert.match(economicsProblems({ ...ok, quota: (2n ** 128n).toString() }).join(), /quota is above the registry's ceiling/);
+  assert.deepEqual(economicsProblems({ ...ok, quota: (2n ** 128n - 1n).toString() }), []);
   assert.match(economicsProblems({ ...ok, quota: "0" }).join(), /quota/);
   assert.match(economicsProblems({ ...ok, model: 2, period: "60" }).join(), /one hour/);
   assert.match(economicsProblems({ ...ok, model: 3 }).join(), /model/);
