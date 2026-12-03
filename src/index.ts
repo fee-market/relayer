@@ -5,6 +5,7 @@ import { validateRelayRequest } from "./services/validator.js";
 import { validateSubscribeRequest } from "./services/subscribeValidator.js";
 import { validateTopUpRequest } from "./services/topUpValidator.js";
 import { SWITCH_LIMIT_REASON, switchBudget, switchSubscriptionId, validateSwitchRequest } from "./services/switchValidator.js";
+import { REFUNDS_OFF_REASON, REFUND_LIMIT_REASON, refundBudget, refundCall, refundLockKey, validateRefundRequest } from "./services/refundValidator.js";
 import { validateAuthorization } from "./services/authorization.js";
 import { findSubscriptionId, preflight, redeemAndConfirm, relayerAddress, suggestedGasCap } from "./services/redeemer.js";
 import { alert } from "./services/alerts.js";
@@ -126,7 +127,7 @@ app.get("/health", rateLimit, asyncHandler(async (_req, res) => {
 interface Ctx {
   subscriptionId?: string;
   delegator?: string;
-  label: string; // "redemption" | "subscribe" | "topUp" | "switch", used in error text
+  label: string; // "redemption" | "subscribe" | "topUp" | "switch" | "refund", used in error text
   plan?: Plan; // set for /relay: the plan whose per-request price the profit guard compares gas against
   /** Called once the transaction is out, whatever becomes of it (mined, reverted, not confirmed yet): the gas is committed. */
   onBroadcast?: () => void;
@@ -341,6 +342,53 @@ app.post("/switch", rateLimit, sponsoredEndpoint(
       subscriptionId: subscriptionId?.toString(),
       fromSubscriptionId,
       planId: validation.newPlanId?.toString(),
+      gasUsed: done.receipt.gasUsed.toString(),
+    });
+  },
+));
+
+/**
+ * POST /refund
+ * Pays the gas for a subscriber getting their money back out of the registry's escrow, on the registry this node serves
+ * or one it served before (PREVIOUS_REGISTRIES). The batch is exactly one call by the subscription's own owner:
+ * registry.requestRefund(id) (starts the one-day wait) or registry.refund(id) (pays out and closes it). The registry only
+ * ever pays the subscriber, so the node decides nothing but whether to pay for the transaction (refundValidator.ts).
+ * It earns the sponsor nothing, so one account gets REFUNDS_PER_DAY steps, and RELAY_REFUNDS=false turns it off.
+ */
+app.post("/refund", rateLimit, sponsoredEndpoint(
+  topUpRequestSchema,
+  (d, delegator) => refundLockKey(refundCall(d.executionCallData), delegator),
+  async (refundReq, delegator, res) => {
+    if (!config.policy.relayRefunds) {
+      record({ outcome: "rejected", delegator, reason: REFUNDS_OFF_REASON });
+      return void res.status(403).json({ ok: false, error: REFUNDS_OFF_REASON });
+    }
+    const validation = await validateRefundRequest(refundReq);
+    // A previous registry numbers its subscriptions separately: say which in the node's own records.
+    const subscriptionId = validation.subscriptionId === undefined
+      ? undefined
+      : validation.registry?.current === false ? `${validation.registry.address.toLowerCase()}:${validation.subscriptionId}` : validation.subscriptionId.toString();
+    if (!validation.ok) {
+      record({ outcome: "rejected", subscriptionId, delegator, reason: validation.reason });
+      return void res.status(422).json({ ok: false, error: validation.reason });
+    }
+    const wait = refundBudget.retryAfterSec(delegator);
+    if (wait > 0) {
+      record({ outcome: "rejected", subscriptionId, delegator, reason: REFUND_LIMIT_REASON });
+      res.setHeader("Retry-After", String(wait));
+      return void res.status(429).json({ ok: false, error: REFUND_LIMIT_REASON, retryAfterSec: wait });
+    }
+    const done = await executeSponsored(res, refundReq, { subscriptionId, delegator, label: "refund", onBroadcast: () => refundBudget.count(delegator) });
+    if (!done) return;
+    record({ outcome: "success", subscriptionId, delegator, redeemTx: done.hash, gasUsedWei: gasUsedWei(done.receipt) });
+    res.json({
+      ok: true,
+      redeemTx: done.hash,
+      subscriptionId: validation.subscriptionId!.toString(),
+      registry: validation.registry!.address,
+      step: validation.step,
+      // What the subscriber gets back (0 for the request step, which only starts the wait).
+      amount: validation.step === "refund" ? validation.amount!.toString() : "0",
       gasUsed: done.receipt.gasUsed.toString(),
     });
   },

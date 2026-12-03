@@ -162,6 +162,7 @@ See [COMMANDS.md](COMMANDS.md) for the full list (proxy, rotate, withdraw, tests
 | `POST /subscribe` | Bootstrap subscription |
 | `POST /topup` | Add escrow |
 | `POST /switch` | Move a subscription to another of your plans, carrying its unspent balance |
+| `POST /refund` | Pay the gas for a subscriber getting their money back, on this registry or one you served before |
 | `GET /admin/` | Token-gated dashboard |
 
 Common responses: `200` · `422` validation · `429` rate limit · `503` busy/low balance · `504` sent, not yet confirmed.
@@ -198,6 +199,21 @@ new subscription starts with: whole bundles or periods on a plan sold that way, 
 pays for. The answer names the new subscription (`subscriptionId`) and the old one (`fromSubscriptionId`). A switch runs
 under the same per-subscription lock as `/relay`. It earns you nothing and costs you its gas, so one account gets
 `SWITCHES_PER_DAY` of them in 24 hours (default 4; 0 = off), after which the answer is 429 with `Retry-After`.
+
+`POST /refund` pays the gas for a subscriber getting their money back out of the registry's escrow, so someone who has
+never held POL can still leave. The batch is exactly one call by the subscription's own owner:
+`requestRefund(subscriptionId)` (starts the one-day wait, needed only while you are serving) or `refund(subscriptionId)`
+(pays out and closes it: after the wait, or at once when you are not serving there). The registry only ever pays the
+subscriber, so the node decides nothing but whether to pay for the transaction. Anything else is refused before any gas
+is spent: someone who is not the owner, a closed or empty subscription, taking before the wait is over, asking twice.
+The answer carries `registry`, `step` and `amount` (what came back; 0 for the request step). One account gets
+`REFUNDS_PER_DAY` steps in 24 hours (default 6; 0 = no limit), after which the answer is 429 with `Retry-After`;
+`RELAY_REFUNDS=false` turns the endpoint off (403) and subscribers pay that gas themselves.
+
+**Moving to a new registry.** List the one you served before in `PREVIOUS_REGISTRIES` (comma-separated, each `address`
+or `address:sponsorId`, your id there; `SPONSOR_ID` when left out), after setting yourself inactive on it
+(`setSponsorActive(<id>, false)` from your payout key). From then on each of your subscribers there gets their money
+back in one sponsored call, with no wait. Nothing else is sponsored on a previous registry.
 
 ## Ops notes
 

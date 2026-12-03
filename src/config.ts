@@ -42,6 +42,29 @@ function envNative(polKey: string, weiKey: string, fallbackPol: string): bigint 
   return parseDecimalUnits(polKey, fallbackPol, 18);
 }
 
+/**
+ * PREVIOUS_REGISTRIES: registries this sponsor served before the current one, so their subscribers can still be helped out
+ * (POST /refund). Comma-separated, each `address` or `address:sponsorId` (the sponsor's id THERE; the current SPONSOR_ID
+ * when left out). The current registry is refused here: it is always covered.
+ */
+export function parsePreviousRegistries(value: string, defaultSponsorId: bigint, current?: string): { address: Address; sponsorId: bigint }[] {
+  const out: { address: Address; sponsorId: bigint }[] = [];
+  for (const raw of value.split(",").map((s) => s.trim()).filter(Boolean)) {
+    const [addr, id, ...rest] = raw.split(":");
+    if (rest.length > 0 || (id !== undefined && !/^\d+$/.test(id))) throw new Error(`PREVIOUS_REGISTRIES entry "${raw}": expected address or address:sponsorId`);
+    let address: Address;
+    try {
+      address = getAddress(addr);
+    } catch {
+      throw new Error(`PREVIOUS_REGISTRIES entry "${raw}": not an address`);
+    }
+    if (current && address.toLowerCase() === current.toLowerCase()) throw new Error(`PREVIOUS_REGISTRIES lists the current registry ${address}: leave it out`);
+    if (out.some((r) => r.address === address)) throw new Error(`PREVIOUS_REGISTRIES lists ${address} twice`);
+    out.push({ address, sponsorId: id === undefined ? defaultSponsorId : BigInt(id) });
+  }
+  return out;
+}
+
 const maxFeePerGasGwei = env("MAX_FEE_PER_GAS_GWEI", "500");
 
 const rpcUrl = env("RPC_URL");
@@ -93,6 +116,9 @@ export const config = {
 
   // --- this sponsor ---
   sponsorId: BigInt(env("SPONSOR_ID", "1")),
+  // Registries this sponsor served before the current one (see parsePreviousRegistries). Nothing is sponsored there any
+  // more except a subscriber taking their money back (POST /refund).
+  previousRegistries: parsePreviousRegistries(env("PREVIOUS_REGISTRIES", ""), BigInt(env("SPONSOR_ID", "1")), env("FEE_MARKET_REGISTRY")),
 
   // --- sponsor dashboard ---
   // Bearer token guarding /admin/* and the dashboard. REQUIRED to expose the dashboard.
@@ -241,6 +267,12 @@ export const config = {
     // The most plan switches (/switch) one account may have sponsored in any 24 hours. A switch earns the sponsor
     // nothing and costs it gas, so it is bounded. 0 = off. Counted per node process, and forgotten on a restart.
     switchesPerDay: Number(env("SWITCHES_PER_DAY", "4")),
+    // POST /refund: pay the gas for a subscriber asking for their money back and taking it (the money only ever goes to
+    // the subscriber). false = the endpoint refuses, and leaving is paid by the subscriber as before.
+    relayRefunds: envBool("RELAY_REFUNDS", "true"),
+    // The most refund steps (/refund) one account may have sponsored in any 24 hours. A subscription takes two (ask, then
+    // take) while the sponsor is serving, one when it is not. 0 = no limit. Counted per node process.
+    refundsPerDay: Number(env("REFUNDS_PER_DAY", "6")),
   },
 } as const;
 

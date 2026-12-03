@@ -19,6 +19,8 @@ export function validateDelegationShape(
   delegations: Delegation[],
   executionCallData: `0x${string}`,
   mode?: string,
+  /** Call targets allowed for this endpoint on top of ALLOWED_TARGETS (a previous registry, for /refund). */
+  alsoAllowed: readonly string[] = [],
 ): { ok: true } | { ok: false; reason: string } {
   const leaf = delegations[0];
   const delegate = getAddress(leaf.delegate);
@@ -29,7 +31,7 @@ export function validateDelegationShape(
   if (root.authority.toLowerCase() !== ROOT_AUTHORITY.toLowerCase()) {
     return { ok: false, reason: "chain does not terminate at ROOT_AUTHORITY" };
   }
-  return validatePinnedDelegation(delegations, executionCallData, mode);
+  return validatePinnedDelegation(delegations, executionCallData, mode, undefined, alsoAllowed);
 }
 
 /** True when the delegation locks the redeemer to the sponsor's relayer set (rather than to one key). */
@@ -58,11 +60,12 @@ export function validatePinnedDelegation(
   executionCallData: `0x${string}`,
   mode?: string,
   nowSeconds: number = Math.floor(Date.now() / 1000),
+  alsoAllowed: readonly string[] = [],
 ): { ok: true } | { ok: false; reason: string } {
   if (delegations.length !== 1) {
     return { ok: false, reason: "exactly one delegation is supported (no re-delegation chains)" };
   }
-  const limits = validateBatchLimits(executionCallData);
+  const limits = validateBatchLimits(executionCallData, alsoAllowed);
   if (!limits.ok) return limits;
   if (mode !== undefined && mode.toLowerCase() !== BATCH_DEFAULT_MODE.toLowerCase()) {
     return { ok: false, reason: "execution mode must be the default single batch" };
@@ -134,7 +137,7 @@ export function validatePinnedDelegation(
  * targets. The FeeMarketRegistry is always allowed because the final charge call is addressed to it, and so is
  * FeeMarketAgreements when the node is set up with it (the acceptance call that goes with subscribe).
  */
-export function validateBatchLimits(executionCallData: `0x${string}`): { ok: true } | { ok: false; reason: string } {
+export function validateBatchLimits(executionCallData: `0x${string}`, alsoAllowed: readonly string[] = []): { ok: true } | { ok: false; reason: string } {
   let executions: Execution[];
   try {
     executions = decodeBatch(executionCallData);
@@ -148,9 +151,10 @@ export function validateBatchLimits(executionCallData: `0x${string}`): { ok: tru
     const registry = config.feeMarketRegistry.toLowerCase();
     // The agreements contract only records the caller's own acceptance; a subscribe batch has to be able to call it.
     const agreements = config.feeMarketAgreements?.toLowerCase();
+    const extra = alsoAllowed.map((a) => a.toLowerCase());
     const bad = executions.find((e) => {
       const t = e.target.toLowerCase();
-      return t !== registry && t !== agreements && !p.allowedTargets.includes(t);
+      return t !== registry && t !== agreements && !p.allowedTargets.includes(t) && !extra.includes(t);
     });
     if (bad) return { ok: false, reason: `call target ${bad.target} is not allowed by this sponsor` };
   }
