@@ -107,7 +107,7 @@ export const config = {
   timestampEnforcer: envAddr("TIMESTAMP_ENFORCER", "0x1046bb45C8d673d4ea75321280DB34899413c069"),
   // Locks a delegation to a SPONSOR (any key in its relayer set) instead of one relayer key. Accepted in place of
   // RedeemerRestrictionEnforcer; terms = registry + sponsorId. Default: the closed-test deployment on Polygon.
-  sponsorRelayerEnforcer: envAddr("SPONSOR_RELAYER_ENFORCER", "0x051F314E5312341B3F0e0da2024a56A0cD0cacBB"),
+  sponsorRelayerEnforcer: envAddr("SPONSOR_RELAYER_ENFORCER", "0xAb637Afb1A9a2dCd56702Af57eE72E8f3aD0abD5"),
   // FeeMarketAgreements: where a subscriber's acceptance of the sponsor agreement is recorded on-chain, by their own
   // account, in the same batch as subscribe. Set, and with a version published there, /subscribe refuses a batch that
   // does not carry the acceptance (see services/agreement.ts). Unset or empty = off. The contract is not deployed yet,

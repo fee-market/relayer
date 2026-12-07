@@ -11,7 +11,7 @@ export const fixtureInput = {
     relayer: "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
     payoutAddress: "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
     chainId: 137,
-    feeMarketRegistry: "0x57e6742610229c7Ce09df3028471397DaaE6B9f4",
+    feeMarketRegistry: "0x5bD3b17ee63438C5F6f5B98147E90d1b23DeFE71",
   },
   plans: [
     { name: "Bulk", region: "eu-west", supportedChains: [137], relayerEndpoint: "https://relay.parity.example/relay", paymentToken: USDC, model: 1, priceBaseUnits: "10000000", quota: "1000", periodSeconds: "0", caveats: { restrictToRelayer: true, maxCalls: 1, exactBatch: true } },

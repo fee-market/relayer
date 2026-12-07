@@ -150,7 +150,7 @@ await test("the description names the source and host, never a secret", () => {
 server.close();
 
 console.log("safe batches");
-const REG = getAddress("0x57e6742610229c7Ce09df3028471397DaaE6B9f4");
+const REG = getAddress("0x5bD3b17ee63438C5F6f5B98147E90d1b23DeFE71");
 const USDC = getAddress("0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359");
 await test("a withdraw batch encodes withdraw(sponsorId, token) to the registry, value 0", () => {
   const [t] = withdrawTxs(REG, 1n, [USDC]);
