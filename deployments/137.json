@@ -3,6 +3,7 @@
   "name": "polygon",
   "feeMarketRegistry": "0x5bD3b17ee63438C5F6f5B98147E90d1b23DeFE71",
   "sponsorRelayerEnforcer": "0xAb637Afb1A9a2dCd56702Af57eE72E8f3aD0abD5",
+  "feeMarketAgreements": "0xF68A2Ac6B755a74ca90a81a29561C65f9F038627",
   "redeemerRestrictionEnforcer": "0x3003D00cCe2aaE4D9eF74Cd6aFDB478A382BF267",
   "delegationManager": "0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3",
   "delegatorImplementation": "0x63c0c19a282a1B52b07dD5a65b58948A07DAE32B",
