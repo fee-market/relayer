@@ -21,6 +21,10 @@ const SIGNATURE = ("0x" + "ab".repeat(65)) as Hex;
 const chain = { version: 1n, hash: HASH, agreementsDown: false, tokenBalance: 0n, allowance: 0n, planSponsor: 1n };
 const erc20 = parseAbi(["function balanceOf(address) view returns (uint256)", "function allowance(address,address) view returns (uint256)"]);
 
+// Nothing from a real .env may leak in: with RPC_URLS set there, the client becomes a fallback over this mock AND the real
+// providers, so a non-revert error from the mock is retried on a live chain.
+process.env.DOTENV_CONFIG_PATH = "/dev/null";
+process.env.RPC_URLS = "";
 process.env.CHAIN_ID = "137";
 process.env.RELAYER_PRIVATE_KEY ??= "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d";
 process.env.DELEGATION_MANAGER ??= "0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3";

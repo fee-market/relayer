@@ -24,6 +24,10 @@ for (let i = 0; i < 50; i++) {
   try { await raw("eth_chainId"); break; } catch { await new Promise((r) => setTimeout(r, 100)); }
 }
 
+// Nothing from a real .env may leak in: with RPC_URLS set there, every transaction signed here would also be broadcast to
+// the real providers, and reads would fail over to them.
+process.env.DOTENV_CONFIG_PATH = "/dev/null";
+process.env.RPC_URLS = "";
 process.env.RPC_URL = rpc;
 process.env.CHAIN_ID = "31337";
 process.env.RELAYER_PRIVATE_KEY = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d"; // anvil account #1

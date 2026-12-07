@@ -42,6 +42,10 @@ await new Promise<void>((r) => node.listen(0, "127.0.0.1", r));
 const rpcUrl = `http://127.0.0.1:${(node.address() as AddressInfo).port}`;
 
 const ALLOWED = "0x2222222222222222222222222222222222222222";
+// Nothing from a real .env may leak in. With RPC_URLS set there, the client becomes a fallback over the mock AND the real
+// providers, and any non-revert error from the mock (the "override not supported" case below) is retried on a live chain.
+process.env.DOTENV_CONFIG_PATH = "/dev/null";
+process.env.RPC_URLS = "";
 process.env.RPC_URL = rpcUrl;
 process.env.CHAIN_ID = "137";
 process.env.RELAYER_PRIVATE_KEY ??= "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d";
