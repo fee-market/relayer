@@ -11,6 +11,8 @@ import { getEarnings, getSponsorStatus } from "./services/registry.js";
 import { chainSettleDeps, knownTimePlanSubs, pendingEarnings } from "./services/timePlans.js";
 import { cached } from "./lib/cache.js";
 import { publicClient, relayerAddress } from "./lib/clients.js";
+import { logger } from "./lib/log.js";
+import { WindDownError, chainWindDownDeps, previousRegistryStates, windDown, type WindDownAction, type WindDownDeps } from "./services/previousRegistries.js";
 
 const STATUS_LABELS = ["UNVERIFIED", "PENDING", "VERIFIED", "REVOKED"];
 
@@ -48,7 +50,8 @@ function adminRateLimit(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-export function adminRouter(): Router {
+/** `windDownDeps` is given by tests; the node uses the chain and its own transaction manager. */
+export function adminRouter(windDownDeps: () => Promise<WindDownDeps> = chainWindDownDeps): Router {
   const router = Router();
   const here = dirname(fileURLToPath(import.meta.url));
   router.use(adminRateLimit);
@@ -99,6 +102,38 @@ export function adminRouter(): Router {
     const outcome = req.query.outcome as RelayOutcome | undefined;
     res.json({ ok: true, logs: getLogs(limit, outcome) });
   });
+
+  // Registries this sponsor served before (PREVIOUS_REGISTRIES): what is left to do on each.
+  router.get(
+    "/previous",
+    requireAuth,
+    asyncHandler(async (_req, res) => {
+      const registries = config.previousRegistries.length === 0 ? [] : await previousRegistryStates(await windDownDeps());
+      res.json({ ok: true, node: relayerAddress, current: config.feeMarketRegistry, registries });
+    }),
+  );
+
+  // The only things the dashboard sends: on a listed previous registry, stop serving, or collect what was earned there
+  // (the registry pays the payout address). Signed by the node's own key; see services/previousRegistries.ts.
+  router.post(
+    "/previous/:action",
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const action = req.params.action as WindDownAction;
+      if (action !== "stop" && action !== "withdraw") return void res.status(404).json({ ok: false, error: "unknown action" });
+      const registry = (req.body as { registry?: unknown } | undefined)?.registry;
+      if (typeof registry !== "string") return void res.status(400).json({ ok: false, error: "registry is required" });
+      try {
+        const { hash, state } = await windDown(await windDownDeps(), action, registry);
+        logger.info("previous_registry_wind_down", { action, registry: state.address, sponsorId: state.sponsorId, tx: hash, ...(action === "withdraw" ? { amount: state.claimable, token: state.earningsToken, to: state.payout } : {}) });
+        res.json({ ok: true, tx: hash, ...(action === "withdraw" ? { amount: state.claimable, to: state.payout } : {}) });
+      } catch (e) {
+        if (e instanceof WindDownError) return void res.status(e.status).json({ ok: false, error: e.message });
+        logger.warn("previous_registry_wind_down_failed", { action, registry, error: (e as Error).message.split("\n")[0] });
+        res.status(502).json({ ok: false, error: `could not send it: ${(e as Error).message.split("\n")[0]}` });
+      }
+    }),
+  );
 
   return router;
 }

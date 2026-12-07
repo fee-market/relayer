@@ -113,7 +113,7 @@ Copy [`.env.example`](.env.example). Minimum:
 | `PUBLIC_RELAYER_URL` / `PUBLIC_DOMAIN` | Set after HTTPS works |
 | `SPONSOR_ID` | Written by `sponsor:onboard` |
 | `SPONSOR_PAYOUT_ADDRESS` | Cold wallet for earnings |
-| `DASHBOARD_TOKEN` | Optional `/admin` |
+| `DASHBOARD_TOKEN` | Optional `/admin`. With `PREVIOUS_REGISTRIES` set it also allows the two wind-down sends described under "Moving to a new registry", so give it to no one who should only watch |
 | `FEE_MARKET_AGREEMENTS` | Optional: the `FeeMarketAgreements` contract. Set, and with a version published there, `/subscribe` refuses a subscription whose batch does not also record the subscriber's acceptance of the sponsor agreement on-chain. Wallet versions from before the agreement cannot subscribe through a node with it on. Empty = not required |
 
 **Not in `.env`:** sponsor name, region, description, website, support URL, plan terms → `sponsor.plans.json` via `sponsor:plans:configure`.
@@ -163,7 +163,7 @@ See [COMMANDS.md](COMMANDS.md) for the full list (proxy, rotate, withdraw, tests
 | `POST /topup` | Add escrow |
 | `POST /switch` | Move a subscription to another of your plans, carrying its unspent balance |
 | `POST /refund` | Pay the gas for a subscriber getting their money back, on this registry or one you served before |
-| `GET /admin/` | Token-gated dashboard |
+| `GET /admin/` | Token-gated dashboard: status, earnings, the relay log, and the two steps left on a registry you served before |
 
 Common responses: `200` · `422` validation · `429` rate limit · `503` busy/low balance · `504` sent, not yet confirmed.
 
@@ -211,9 +211,19 @@ The answer carries `registry`, `step` and `amount` (what came back; 0 for the re
 `RELAY_REFUNDS=false` turns the endpoint off (403) and subscribers pay that gas themselves.
 
 **Moving to a new registry.** List the one you served before in `PREVIOUS_REGISTRIES` (comma-separated, each `address`
-or `address:sponsorId`, your id there; `SPONSOR_ID` when left out), after setting yourself inactive on it
-(`setSponsorActive(<id>, false)` from your payout key). From then on each of your subscribers there gets their money
-back in one sponsored call, with no wait. Nothing else is sponsored on a previous registry.
+or `address:sponsorId`, your id there; `SPONSOR_ID` when left out). Nothing but refunds is sponsored on a previous
+registry. The dashboard (`/admin`) then shows each one with the two things left for you to do there, each a button:
+
+- **Stop serving there** (`setSponsorActive(<id>, false)`). From then on each of your subscribers there gets their
+  money back in one sponsored call, with no wait.
+- **Collect** what you earned there (`withdraw(<id>, token)`). The registry pays your payout wallet.
+
+These are the only things the dashboard sends. They are signed with the node's own key, each is refused once there is
+nothing left to do, and on a listed registry they can move money to the subscribers and to your payout wallet, nowhere
+else. When the old registry does not accept the node's key for a call (your payout wallet is another key or a Safe),
+the page shows the call to send from that wallet instead; for the earnings there is also
+`SPONSOR_ADMIN_PRIVATE_KEY=0x… npm run sponsor:withdraw -- --registry <old registry>` (a Safe: add
+`--safe-batch file.json` and leave the key out).
 
 ## Ops notes
 

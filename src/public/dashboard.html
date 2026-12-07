@@ -31,13 +31,24 @@
   .row { display:flex; gap:8px; align-items:center; }
   .muted { color:var(--dim); }
   a { color:var(--accent); text-decoration:none; }
+  .prev { margin-bottom:20px; }
+  .prev h2 { font-size:14px; margin:0 0 4px; }
+  .prev .card { margin-top:10px; }
+  .prev .head { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:baseline; margin-bottom:6px; }
+  .step { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; padding:10px 0; border-top:1px solid var(--line); }
+  .step .what { flex:1 1 320px; }
+  .step .what b { display:block; }
+  .step button:disabled { opacity:.5; cursor:default; }
+  .done { color:var(--ok); font-weight:600; }
+  .call { margin-top:6px; word-break:break-all; white-space:normal; }
+  .msg { margin-top:6px; word-break:break-all; white-space:normal; }
 </style>
 </head>
 <body>
 <div id="gate" class="gate" style="display:none">
   <div class="card">
     <h1 style="margin-bottom:12px">Sponsor dashboard</h1>
-    <p class="muted" style="margin-top:0">Enter your <code>DASHBOARD_TOKEN</code> to view node stats &amp; logs.</p>
+    <p class="muted" style="margin-top:0">Enter your <code>DASHBOARD_TOKEN</code> to view node stats &amp; logs, and to wind down on registries you served before.</p>
     <input id="token" type="password" placeholder="Bearer token" />
     <button style="margin-top:10px;width:100%" onclick="login()">Unlock</button>
     <p id="err" class="o-reverted" style="min-height:18px"></p>
@@ -55,6 +66,7 @@
   </header>
   <div class="wrap">
     <div class="grid" id="cards"></div>
+    <div id="previous" class="prev" style="display:none"></div>
     <div class="row" style="justify-content:space-between;margin-bottom:8px">
       <h1 style="font-size:14px">Relay log</h1>
       <select id="filter" onchange="refresh()" style="background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px">
@@ -79,8 +91,10 @@ function show(view){ document.getElementById("gate").style.display = view==="gat
 function login(){ token = document.getElementById("token").value.trim(); start(); }
 function logout(){ localStorage.removeItem(KEY); token=""; clearInterval(timer); show("gate"); }
 
-async function api(path){
-  const res = await fetch(path, { headers: { Authorization: "Bearer " + token } });
+async function api(path, body){
+  const res = await fetch(path, body === undefined
+    ? { headers: { Authorization: "Bearer " + token } }
+    : { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (res.status === 401) throw new Error("unauthorized");
   if (res.status === 503) throw new Error("dashboard disabled on the node (set DASHBOARD_TOKEN)");
   return res.json();
@@ -116,6 +130,7 @@ async function refresh(){
       ${card("Uptime", elapsed(c.uptimeSec))}
       ${card("Relayer", '<span class="mono">'+short(n.relayer)+'</span>')}
     `;
+    await loadPrevious();
     const f = document.getElementById("filter").value;
     const l = await api("/admin/logs?limit=200" + (f?("&outcome="+f):""));
     document.getElementById("logs").innerHTML = l.logs.map(row => `
@@ -134,6 +149,71 @@ async function refresh(){
     else console.error(e);
   }
 }
+
+// ---- Registries this node served before (PREVIOUS_REGISTRIES): stop serving there, collect what was earned there.
+let previous = null;          // the last answer of /admin/previous
+const busy = {};              // "stop:0x…" or "withdraw:0x…" while it is being sent
+const notes = {};             // the last result of each, under the same key: { text, bad }
+function esc(v){ return String(v ?? "").replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch])); }
+// A token amount in base units with 6 decimals (USDC), without trailing zeros: "0.055".
+function usdc(units){ const n = BigInt(units || "0"); const frac = (n % 1000000n).toString().padStart(6,"0").replace(/0+$/,""); return (n/1000000n).toString() + (frac ? "."+frac : ""); }
+
+async function loadPrevious(){
+  try { const p = await api("/admin/previous"); if (p.ok) previous = p; } catch(e){ if(String(e.message).includes("unauthorized")) throw e; }
+  renderPrevious();
+}
+function theCall(step, from){
+  return `<div class="muted call">This node's key may not send it. Send it from the payout wallet <span class="mono">${esc(from)}</span>: to <span class="mono">${esc(step.to)}</span>, data <span class="mono">${esc(step.data)}</span></div>`;
+}
+function renderPrevious(){
+  const el = document.getElementById("previous");
+  if (!previous || previous.registries.length === 0) { el.style.display = "none"; return; }
+  el.style.display = "block";
+  el.innerHTML = `<h2>Registries you served before</h2>
+    <div class="muted">This node now serves <span class="mono">${esc(previous.current)}</span>. What is left for you to do on each registry it served before:</div>` +
+    previous.registries.map(r => {
+      const note = (action) => { const n = notes[action+":"+r.address]; return n ? `<div class="msg ${n.bad ? "o-reverted" : "o-success"}">${esc(n.text)}</div>` : ""; };
+      if (!r.readable) return `<div class="card"><div class="head"><span class="mono">${esc(r.address)}</span></div><div class="o-reverted">Could not read sponsor ${esc(r.sponsorId)} there. Check the address and the id in PREVIOUS_REGISTRIES.</div></div>`;
+      const stopping = busy["stop:"+r.address], collecting = busy["withdraw:"+r.address];
+      const stop = !r.stop.needed ? `<span class="done">✓ Not serving there</span>`
+        : r.stop.nodeCanSend ? `<button ${stopping?"disabled":""} onclick="windDown('stop','${esc(r.address)}')">${stopping?"Sending…":"Stop serving there"}</button>` : "";
+      const collect = !r.withdraw.needed ? `<span class="done">✓ Nothing to collect</span>`
+        : r.withdraw.nodeCanSend ? `<button ${collecting?"disabled":""} onclick="windDown('withdraw','${esc(r.address)}')">${collecting?"Sending…":"Collect "+usdc(r.claimable)+" USDC"}</button>` : "";
+      return `<div class="card">
+        <div class="head"><span class="mono">${esc(r.address)}</span><span class="muted">you are sponsor ${esc(r.sponsorId)} there</span></div>
+        <div class="muted">The curator's part: new subscriptions there are ${r.subscriptionsPaused === null ? "unknown" : r.subscriptionsPaused ? "stopped" : "still open"}; ${r.successor ? "it names "+'<span class="mono">'+short(r.successor)+"</span> as the registry that replaces it" : "it does not name a replacement yet"}.</div>
+        <div class="step">
+          <div class="what"><b>1. Stop serving there</b><span class="muted">While you serve there, a subscriber waits a day to get their money back. After this they get it at once, and this node still pays the network fee for it.</span>
+            ${r.stop.needed && !r.stop.nodeCanSend ? theCall(r.stop, r.payout) : ""}${note("stop")}</div>
+          ${stop}
+        </div>
+        <div class="step">
+          <div class="what"><b>2. Collect what you earned there</b><span class="muted">${r.withdraw.needed ? usdc(r.claimable)+" USDC, paid" : "Earnings are paid"} to your payout wallet <span class="mono">${esc(r.payout)}</span>.</span>
+            ${r.withdraw.needed && !r.withdraw.nodeCanSend ? theCall(r.withdraw, r.payout)+`<div class="muted call">Or, in the node's folder, with the payout key: <span class="mono">SPONSOR_ADMIN_PRIVATE_KEY=0x… npm run sponsor:withdraw -- --registry ${esc(r.address)}</span> (a Safe: add <span class="mono">--safe-batch withdraw.json</span> and leave the key out)</div>` : ""}${note("withdraw")}</div>
+          ${collect}
+        </div>
+      </div>`;
+    }).join("");
+}
+async function windDown(action, registry){
+  const r = previous && previous.registries.find(x => x.address === registry);
+  if (!r || busy[action+":"+registry]) return;
+  const question = action === "stop"
+    ? "Stop serving on "+registry+"?\n\nSubscribers there can then take their money back at once. This page cannot undo it."
+    : "Collect "+usdc(r.claimable)+" USDC from "+registry+"?\n\nIt is paid to "+r.payout+". The node pays the network fee.";
+  if (!confirm(question)) return;
+  const key = action+":"+registry;
+  busy[key] = true; delete notes[key]; renderPrevious();
+  try {
+    const res = await api("/admin/previous/"+action, { registry });
+    notes[key] = res.ok
+      ? { text: (action === "stop" ? "Stopped serving there" : "Collected "+usdc(res.amount)+" USDC to "+res.to) + " · tx " + res.tx }
+      : { text: res.error || "It did not go through", bad: true };
+  } catch(e){ notes[key] = { text: e.message, bad: true }; }
+  delete busy[key];
+  await loadPrevious().catch(() => renderPrevious());
+}
+
 function card(label,value){ return `<div class="card"><div class="label">${label}</div><div class="value">${value}</div></div>`; }
 
 async function start(){
