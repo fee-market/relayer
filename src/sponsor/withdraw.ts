@@ -19,6 +19,8 @@ import { config } from "../config.js";
 import { feeMarketRegistryAbi } from "../abi.js";
 import { chain, publicClient } from "../lib/clients.js";
 import { batch, withdrawTxs } from "./safeBatch.js";
+import { tokenDetails } from "../services/earnings.js";
+import { amountText } from "./tokens.js";
 
 /**
  * The registry to withdraw from and this sponsor's id there: the current one, or with `--registry <address>` one listed
@@ -50,10 +52,12 @@ async function main() {
   const earned = (await publicClient.readContract({ ...base, functionName: "earnings", args: [sponsorId, token] })) as bigint;
   if (earned === 0n) return void console.log(`nothing to withdraw for ${token} on ${registry}`);
 
+  const amount = amountText(earned, await tokenDetails(token));
+
   if (out) {
-    const file = batch(config.chainId, "fee.market: withdraw earnings", `Withdraw ${earned} base units of ${token} for sponsor ${sponsorId} on ${registry} to ${payout}`, withdrawTxs(registry, sponsorId, [token]));
+    const file = batch(config.chainId, "fee.market: withdraw earnings", `Withdraw ${amount} (${earned} base units of ${token}) for sponsor ${sponsorId} on ${registry} to ${payout}`, withdrawTxs(registry, sponsorId, [token]));
     writeFileSync(out, JSON.stringify(file, null, 2));
-    console.log(`✓ wrote ${out}: withdraw ${earned} base units of ${token} from ${registry} to the payout address ${payout}. Import it in the payout Safe (Transaction Builder) and have the owners sign.`);
+    console.log(`✓ wrote ${out}: withdraw ${amount} from ${registry} to the payout address ${payout}. Import it in the payout Safe (Transaction Builder) and have the owners sign.`);
     return;
   }
   const key = process.env.SPONSOR_ADMIN_PRIVATE_KEY;
@@ -65,7 +69,7 @@ async function main() {
   const hash = await wallet.writeContract({ ...base, functionName: "withdraw", args: [sponsorId, token] });
   const receipt = await publicClient.waitForTransactionReceipt({ hash });
   if (receipt.status !== "success") throw new Error(`withdraw reverted (tx ${hash})`);
-  console.log(`✓ withdrew ${earned} base units of ${token} from ${registry} to ${admin.address} (tx ${hash})`);
+  console.log(`✓ withdrew ${amount} from ${registry} to ${admin.address} (tx ${hash})`);
 }
 
 main().catch((e) => {

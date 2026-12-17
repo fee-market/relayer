@@ -12,25 +12,14 @@
  * one of the node's transaction numbers behind its back: the node notices on its next send and carries on, but that one
  * request can fail. It reads the node's state file and never writes it.
  */
-import { createWalletClient, formatUnits, http, parseAbi } from "viem";
+import { createWalletClient, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { config } from "../config.js";
 import { feeMarketRegistryAbi } from "../abi.js";
 import { account, chain, publicClient, walletClient } from "../lib/clients.js";
 import { KnownSubscriptions, chainSettleDeps, knownTimePlanSubs, runSettle } from "../services/timePlans.js";
-
-async function tokenLabel(token: string): Promise<{ symbol: string; decimals: number }> {
-  const abi = parseAbi(["function symbol() view returns (string)", "function decimals() view returns (uint8)"]);
-  try {
-    const [symbol, decimals] = await Promise.all([
-      publicClient.readContract({ address: token as `0x${string}`, abi, functionName: "symbol" }),
-      publicClient.readContract({ address: token as `0x${string}`, abi, functionName: "decimals" }),
-    ]);
-    return { symbol, decimals };
-  } catch {
-    return { symbol: token, decimals: 0 };
-  }
-}
+import { tokenDetails } from "../services/earnings.js";
+import { amountText } from "./tokens.js";
 
 async function main() {
   const args = process.argv.slice(2);
@@ -73,8 +62,7 @@ async function main() {
   if (result.skipped) return void console.log(`nothing settled: ${result.skipped}`);
   const sums: string[] = [];
   for (const [token, amount] of Object.entries(result.amounts)) {
-    const t = await tokenLabel(token);
-    sums.push(`${formatUnits(amount, t.decimals)} ${t.symbol}`);
+    sums.push(amountText(amount, await tokenDetails(token as `0x${string}`)));
   }
   if (dryRun) return void console.log(`pending on ${result.settled.length} subscription(s) (${result.settled.join(", ")}): ${sums.join(", ")}. Nothing was sent (--dry-run).`);
   if (result.settled.length) console.log(`✓ settled ${result.settled.length} subscription(s) (${result.settled.join(", ")}): ${sums.join(", ")} moved to sponsor ${config.sponsorId}'s earnings, signed by ${from} (tx ${sent.join(", ")}). Withdraw with \`npm run sponsor:withdraw\`.`);

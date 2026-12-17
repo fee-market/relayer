@@ -7,6 +7,7 @@ import { adminLimiter, authFailureLimiter } from "./services/abuse.js";
 import { m } from "./services/telemetry.js";
 import { bearerToken, safeEqual } from "./lib/security.js";
 import { getCounters, getLogs, type RelayOutcome } from "./services/stats.js";
+import { sponsorTokens, tokenDetails } from "./services/earnings.js";
 import { getEarnings, getSponsorStatus } from "./services/registry.js";
 import { chainSettleDeps, knownTimePlanSubs, pendingEarnings } from "./services/timePlans.js";
 import { cached } from "./lib/cache.js";
@@ -63,15 +64,26 @@ export function adminRouter(windDownDeps: () => Promise<WindDownDeps> = chainWin
     "/stats",
     requireAuth,
     asyncHandler(async (_req, res) => {
-      const [balance, blockNumber, sponsor, earnings, pending] = await Promise.all([
+      const [balance, blockNumber, sponsor, earnings] = await Promise.all([
         publicClient.getBalance({ address: relayerAddress }),
         publicClient.getBlockNumber(),
         getSponsorStatus().catch(() => null),
-        getEarnings(config.dashboardEarningsToken).catch(() => 0n),
-        // One read per known time-plan subscription, and the page polls every few seconds: shared for a minute.
-        cached(`pendingTimePlanEarnings:${config.dashboardEarningsToken}`, 60_000, async () =>
-          knownTimePlanSubs.size() === 0 ? 0n : pendingEarnings((await chainSettleDeps()).details, knownTimePlanSubs, config.dashboardEarningsToken),
-        ).catch(() => 0n),
+        // One row per token the plans are paid in, DASHBOARD_EARNINGS_TOKEN first.
+        sponsorTokens().then((tokens) =>
+          Promise.all(
+            tokens.map(async (address) => {
+              const [token, claimable, pending] = await Promise.all([
+                tokenDetails(address),
+                getEarnings(address).catch(() => 0n),
+                // One read per known time-plan subscription, and the page polls every few seconds: shared for a minute.
+                cached(`pendingTimePlanEarnings:${address}`, 60_000, async () =>
+                  knownTimePlanSubs.size() === 0 ? 0n : pendingEarnings((await chainSettleDeps()).details, knownTimePlanSubs, address),
+                ).catch(() => 0n),
+              ]);
+              return { token, claimable: claimable.toString(), pending: pending.toString() };
+            }),
+          ),
+        ),
       ]);
       res.json({
         ok: true,
@@ -87,9 +99,11 @@ export function adminRouter(windDownDeps: () => Promise<WindDownDeps> = chainWin
           active: sponsor?.active ?? false,
           payout: sponsor?.payout ?? null,
           earningsToken: config.dashboardEarningsToken,
-          claimableEarnings: earnings.toString(),
+          claimableEarnings: earnings[0].claimable,
           // Earned by time plans but not yet moved to the claimable earnings (the node settles on SETTLE_INTERVAL_MS).
-          pendingTimePlanEarnings: pending.toString(),
+          pendingTimePlanEarnings: earnings[0].pending,
+          // The same two figures for every payment token; `token` has no symbol or decimals when its contract could not be read.
+          earnings,
           timePlanSubscriptions: knownTimePlanSubs.size(),
         },
         counters: getCounters(),
@@ -109,7 +123,7 @@ export function adminRouter(windDownDeps: () => Promise<WindDownDeps> = chainWin
     requireAuth,
     asyncHandler(async (_req, res) => {
       const registries = config.previousRegistries.length === 0 ? [] : await previousRegistryStates(await windDownDeps());
-      res.json({ ok: true, node: relayerAddress, current: config.feeMarketRegistry, registries });
+      res.json({ ok: true, node: relayerAddress, current: config.feeMarketRegistry, token: await tokenDetails(config.dashboardEarningsToken), registries });
     }),
   );
 

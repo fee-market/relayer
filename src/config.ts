@@ -123,7 +123,8 @@ export const config = {
   // --- sponsor dashboard ---
   // Bearer token guarding /admin/* and the dashboard. REQUIRED to expose the dashboard.
   dashboardToken: process.env.DASHBOARD_TOKEN ?? "",
-  // Payment token shown in the earnings panel (defaults to USDC on Polygon).
+  // Payment token shown first in the earnings panel (the tokens of this sponsor's plans follow), withdrawn by default, and
+  // collected from a previous registry. USDC on Polygon unless set.
   dashboardEarningsToken: envAddr("DASHBOARD_EARNINGS_TOKEN", "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359"),
 
   // --- profit guard ---
@@ -158,7 +159,7 @@ export const config = {
   watch: {
     // How often the node checks the registry, the sponsor and the RPC providers and raises alerts. 0 = off.
     intervalMs: Number(env("WATCH_INTERVAL_MS", "60000")),
-    // Tokens whose registry solvency is checked (comma-separated). Default: the dashboard's earnings token.
+    // Tokens whose registry solvency is checked (comma-separated). Default: every token this sponsor's plans are paid in.
     tokens: env("WATCH_TOKENS", "").split(",").map((t) => t.trim()).filter(Boolean),
     // The upgrade timelock to watch for scheduled upgrades (empty = not watched).
     upgradeTimelock: process.env.UPGRADE_TIMELOCK ?? "",

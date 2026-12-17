@@ -285,7 +285,8 @@ await test("dashboard: earned but not settled is summed per payment token, and a
   assert.equal(await pendingEarnings(w.deps.details, knownOf(), USDC), 0n);
   const page = readFileSync(new URL("../src/public/dashboard.html", import.meta.url), "utf8");
   assert.match(page, /Earned, not settled yet/);
-  assert.match(page, /pendingTimePlanEarnings/);
+  assert.match(page, /o\.earnings\.map\(e => amountHtml\(e\.pending, e\.token\)\)/);
+  assert.doesNotMatch(page, /USDC|1e6/, "no amount on the page assumes a token");
 });
 
 console.log(`\n${passed}/${total} passed`);

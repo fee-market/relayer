@@ -1,4 +1,5 @@
-import { type Address, type Hex, encodeAbiParameters, keccak256, toHex } from "viem";
+import { type Address, type Hex, encodeAbiParameters, formatUnits, keccak256, toHex } from "viem";
+import { USDC, listedToken, tokenLabel } from "./tokens.js";
 
 /**
  * Sponsor-side listing model. A sponsor describes their offer in plain terms; this module turns it
@@ -33,7 +34,9 @@ export interface SponsorRequirements {
   region: string;
   supportedChains: number[];
   relayerEndpoint: string; // where users POST delegations
-  paymentToken: Address; // e.g. USDC
+  paymentToken: Address; // any ERC-20, e.g. USDC
+  /** The payment token's own symbol and decimals. Needed for the price text of a token that is not in tokens.ts. */
+  token?: { symbol: string; decimals: number };
   model: PricingModel;
   /** Human price config, normalized to token base units (e.g. 6 decimals for USDC). */
   priceBaseUnits: bigint; // PER_TXN: per txn. BULK: total. SUBSCRIPTION: per period.
@@ -138,15 +141,23 @@ export function generateListing(sponsorId: bigint, req: SponsorRequirements): Ge
   };
 }
 
+/** "$10" for USDC, "10 USDT" for any other token, or its smallest units when its decimals are not known. Same text as the web panel's. */
+function priceText(req: SponsorRequirements): string {
+  if (req.paymentToken.toLowerCase() === USDC.toLowerCase()) return `$${Number(req.priceBaseUnits) / 1e6}`;
+  const token = listedToken(req.paymentToken) ?? (req.token ? { address: req.paymentToken, ...req.token } : undefined);
+  if (!token) return `${req.priceBaseUnits} units of ${tokenLabel({ address: req.paymentToken, symbol: "" })}`;
+  return `${formatUnits(req.priceBaseUnits, token.decimals)} ${tokenLabel(token)}`;
+}
+
 function describePricing(req: SponsorRequirements): string {
-  const human = Number(req.priceBaseUnits) / 1e6; // assume 6-decimal stablecoin for display
+  const price = priceText(req);
   switch (req.model) {
     case PricingModel.PER_TXN:
-      return `$${human} per transaction`;
+      return `${price} per transaction`;
     case PricingModel.BULK:
-      return `${req.quota} transactions for $${human}`;
+      return `${req.quota} transactions for ${price}`;
     case PricingModel.SUBSCRIPTION:
-      return `$${human} per ${Number(req.periodSeconds) / 86400} days${
+      return `${price} per ${Number(req.periodSeconds) / 86400} days${
         req.quota === 0n ? " (unlimited)" : ` (up to ${req.quota} txns)`
       }`;
   }

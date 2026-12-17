@@ -29,6 +29,8 @@ export interface Deps {
   events(from: bigint, to: bigint): Promise<ChainEvent[]>;
   halted(): Promise<boolean>;
   solvent(token: Address): Promise<boolean>;
+  /** The tokens this sponsor is paid in: what is watched when WATCH_TOKENS is empty. */
+  tokens?(): Promise<Address[]>;
   /** Sponsored request outcomes since `sinceMs` (from the stats log). */
   recentOutcomes(sinceMs: number): { total: number; failed: number };
   /** Last canary result, or null when none was ever recorded. */
@@ -53,7 +55,7 @@ export async function runWatch(deps: Deps, state: WatchState): Promise<string[]>
   m.registryHalted.set(halted ? 1 : 0);
   if (halted) raise("registry-halted", `the registry is HALTED by the curator: new subscriptions and deposits are refused; exits stay open.`);
 
-  for (const token of config.watch.tokens.length ? config.watch.tokens : [config.dashboardEarningsToken]) {
+  for (const token of config.watch.tokens.length ? config.watch.tokens : deps.tokens ? await deps.tokens() : [config.dashboardEarningsToken]) {
     const ok = await deps.solvent(token as Address);
     m.registrySolvent.set(ok ? 1 : 0, { token: token.toLowerCase() });
     if (!ok) raise(`insolvent:${token.toLowerCase()}`, `the registry is INSOLVENT for ${token}: it holds less than it owes. This should never happen; halt and investigate.`);
@@ -149,6 +151,7 @@ export async function startWatcher(): Promise<void> {
   const { publicClient } = await import("../lib/clients.js");
   const { feeMarketRegistryAbi } = await import("../generated/feeMarketRegistryAbi.js");
   const { getLogs: recent } = await import("./stats.js").then((s) => ({ getLogs: s.getLogs }));
+  const { sponsorTokens } = await import("./earnings.js");
   const registry = config.feeMarketRegistry as Address;
   const timelock = config.watch.upgradeTimelock ? (config.watch.upgradeTimelock as Address) : null;
 
@@ -161,6 +164,7 @@ export async function startWatcher(): Promise<void> {
     head: () => publicClient.getBlockNumber(),
     halted: () => publicClient.readContract({ address: registry, abi: feeMarketRegistryAbi, functionName: "halted" }) as Promise<boolean>,
     solvent: (token) => publicClient.readContract({ address: registry, abi: feeMarketRegistryAbi, functionName: "isSolvent", args: [token] }) as Promise<boolean>,
+    tokens: sponsorTokens,
     events: async (from, to) => {
       const out: ChainEvent[] = [];
       const pull = async (address: Address, source: ChainEvent["source"], items: Record<string, any>) => {

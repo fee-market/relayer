@@ -16,9 +16,13 @@ process.env.REDEEMER_RESTRICTION_ENFORCER ??= "0x3003D00cCe2aaE4D9eF74Cd6aFDB478
 process.env.SPONSOR_ID ??= "1";
 
 const { buildMetadata, metadataHashOf, serializeMetadata, sponsorMetadataSchema } = await import("../src/sponsor/metadata.js");
-const { commitmentOfRow, economicsProblems, hashCaveatPolicy, planCommitment } = await import("../src/sponsor/listing.js");
+const { commitmentOfRow, economicsProblems, generateListing, hashCaveatPolicy, planCommitment } = await import("../src/sponsor/listing.js");
 const { computeParity } = await import("./parityFixture.js");
-const { readFileSync } = await import("node:fs");
+const { loadPlanConfig } = await import("../src/sponsor/planConfig.js");
+const { mkdtempSync, readFileSync, rmSync, writeFileSync } = await import("node:fs");
+const { tmpdir } = await import("node:os");
+const { join } = await import("node:path");
+const { pathToFileURL } = await import("node:url");
 
 let passed = 0;
 let total = 0;
@@ -162,6 +166,23 @@ test("plan terms the registry would refuse are reported before anything is sent"
   assert.match(economicsProblems({ ...ok, quota: "0" }).join(), /quota/);
   assert.match(economicsProblems({ ...ok, model: 2, period: "60" }).join(), /one hour/);
   assert.match(economicsProblems({ ...ok, model: 3 }).join(), /model/);
+});
+
+test("plans file: any ERC-20 is accepted, but never without its decimals", () => {
+  const dir = mkdtempSync(join(tmpdir(), "plans-"));
+  const file = pathToFileURL(join(dir, "sponsor.plans.json"));
+  const load = (over: object) => {
+    writeFileSync(file, JSON.stringify({ profile: { name: "P", region: "r", relayerEndpoint: "https://x.example" }, plans: [{ name: "A", supportedChains: [137], model: "PER_TXN", priceBaseUnits: "1500000000000000000", quota: "0", periodSeconds: "0", caveats: { restrictToRelayer: true }, ...over }] }));
+    return loadPlanConfig(file).plans[0];
+  };
+  const other = "0x" + "11".repeat(20);
+  const pricing = (over: object) => generateListing(1n, load(over)).metadata.pricing;
+  assert.equal(pricing({ paymentToken: "0x7ceB23fD6bC0adD59E62ac25578270cFf1b9f619" }), "1.5 WETH per transaction");
+  assert.equal(pricing({ paymentToken: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359", priceBaseUnits: "7000" }), "$0.007 per transaction");
+  assert.equal(pricing({ paymentToken: other, tokenSymbol: "FOO", tokenDecimals: 18 }), "1.5 FOO (0x1111…1111) per transaction");
+  assert.throws(() => load({ paymentToken: other }), /needs tokenSymbol and tokenDecimals/);
+  assert.throws(() => load({ paymentToken: other, tokenDecimals: 99 }), /cannot be used/);
+  rmSync(dir, { recursive: true });
 });
 
 console.log(`\n${passed}/${total} passed`);

@@ -121,8 +121,8 @@ async function refresh(){
     document.getElementById("cards").innerHTML = `
       ${card("Status", '<span class="pill '+o.status+'">'+o.status+'</span>')}
       ${card("Relayer balance", fmtWei(n.relayerBalanceWei)+' <span class="muted">native</span>')}
-      ${card("Claimable earnings", (Number(o.claimableEarnings)/1e6).toFixed(2)+' <span class="muted">USDC</span>')}
-      ${card("Earned, not settled yet", (Number(o.pendingTimePlanEarnings ?? 0)/1e6).toFixed(2)+' <span class="muted">USDC</span>')}
+      ${card("Claimable earnings", o.earnings.map(e => amountHtml(e.claimable, e.token)).join("<br>"))}
+      ${card("Earned, not settled yet", o.earnings.map(e => amountHtml(e.pending, e.token)).join("<br>"))}
       ${card("Relayed (ok)", c.success+' <span class="muted">/ '+c.total+'</span>')}
       ${card("Success rate", (c.successRate*100).toFixed(1)+'%')}
       ${card("Gas spent", fmtWei(c.totalGasUsedWei)+' <span class="muted">native</span>')}
@@ -155,8 +155,16 @@ let previous = null;          // the last answer of /admin/previous
 const busy = {};              // "stop:0x…" or "withdraw:0x…" while it is being sent
 const notes = {};             // the last result of each, under the same key: { text, bad }
 function esc(v){ return String(v ?? "").replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch])); }
-// A token amount in base units with 6 decimals (USDC), without trailing zeros: "0.055".
-function usdc(units){ const n = BigInt(units || "0"); const frac = (n % 1000000n).toString().padStart(6,"0").replace(/0+$/,""); return (n/1000000n).toString() + (frac ? "."+frac : ""); }
+// A token amount from its smallest units, exact and without trailing zeros: ["0.055", "USDT"]. A token the node could not read has no
+// decimals: then the smallest units are shown as they are. A token the node does not list is named with its address.
+function parts(units, t){
+  if (!t || t.decimals === undefined) return [String(units || "0"), "units of " + (t ? short(t.address) : "the token")];
+  const n = BigInt(units || "0"), base = 10n ** BigInt(t.decimals);
+  const frac = t.decimals ? (n % base).toString().padStart(t.decimals,"0").replace(/0+$/,"") : "";
+  return [(n/base).toString() + (frac ? "."+frac : ""), t.listed ? t.symbol : (t.symbol ? t.symbol+" ("+short(t.address)+")" : short(t.address))];
+}
+function amount(units, t){ return parts(units, t).join(" "); }
+function amountHtml(units, t){ const p = parts(units, t); return esc(p[0])+' <span class="muted">'+esc(p[1])+"</span>"; }
 
 async function loadPrevious(){
   try { const p = await api("/admin/previous"); if (p.ok) previous = p; } catch(e){ if(String(e.message).includes("unauthorized")) throw e; }
@@ -178,7 +186,7 @@ function renderPrevious(){
       const stop = !r.stop.needed ? `<span class="done">✓ Not serving there</span>`
         : r.stop.nodeCanSend ? `<button ${stopping?"disabled":""} onclick="windDown('stop','${esc(r.address)}')">${stopping?"Sending…":"Stop serving there"}</button>` : "";
       const collect = !r.withdraw.needed ? `<span class="done">✓ Nothing to collect</span>`
-        : r.withdraw.nodeCanSend ? `<button ${collecting?"disabled":""} onclick="windDown('withdraw','${esc(r.address)}')">${collecting?"Sending…":"Collect "+usdc(r.claimable)+" USDC"}</button>` : "";
+        : r.withdraw.nodeCanSend ? `<button ${collecting?"disabled":""} onclick="windDown('withdraw','${esc(r.address)}')">${collecting?"Sending…":"Collect "+esc(amount(r.claimable, previous.token))}</button>` : "";
       return `<div class="card">
         <div class="head"><span class="mono">${esc(r.address)}</span><span class="muted">you are sponsor ${esc(r.sponsorId)} there</span></div>
         <div class="muted">The curator's part: new subscriptions there are ${r.subscriptionsPaused === null ? "unknown" : r.subscriptionsPaused ? "stopped" : "still open"}; ${r.successor ? "it names "+'<span class="mono">'+short(r.successor)+"</span> as the registry that replaces it" : "it does not name a replacement yet"}.</div>
@@ -188,7 +196,7 @@ function renderPrevious(){
           ${stop}
         </div>
         <div class="step">
-          <div class="what"><b>2. Collect what you earned there</b><span class="muted">${r.withdraw.needed ? usdc(r.claimable)+" USDC, paid" : "Earnings are paid"} to your payout wallet <span class="mono">${esc(r.payout)}</span>.</span>
+          <div class="what"><b>2. Collect what you earned there</b><span class="muted">${r.withdraw.needed ? esc(amount(r.claimable, previous.token))+", paid" : "Earnings are paid"} to your payout wallet <span class="mono">${esc(r.payout)}</span>.</span>
             ${r.withdraw.needed && !r.withdraw.nodeCanSend ? theCall(r.withdraw, r.payout)+`<div class="muted call">Or, in the node's folder, with the payout key: <span class="mono">SPONSOR_ADMIN_PRIVATE_KEY=0x… npm run sponsor:withdraw -- --registry ${esc(r.address)}</span> (a Safe: add <span class="mono">--safe-batch withdraw.json</span> and leave the key out)</div>` : ""}${note("withdraw")}</div>
           ${collect}
         </div>
@@ -200,14 +208,14 @@ async function windDown(action, registry){
   if (!r || busy[action+":"+registry]) return;
   const question = action === "stop"
     ? "Stop serving on "+registry+"?\n\nSubscribers there can then take their money back at once. This page cannot undo it."
-    : "Collect "+usdc(r.claimable)+" USDC from "+registry+"?\n\nIt is paid to "+r.payout+". The node pays the network fee.";
+    : "Collect "+amount(r.claimable, previous.token)+" from "+registry+"?\n\nIt is paid to "+r.payout+". The node pays the network fee.";
   if (!confirm(question)) return;
   const key = action+":"+registry;
   busy[key] = true; delete notes[key]; renderPrevious();
   try {
     const res = await api("/admin/previous/"+action, { registry });
     notes[key] = res.ok
-      ? { text: (action === "stop" ? "Stopped serving there" : "Collected "+usdc(res.amount)+" USDC to "+res.to) + " · tx " + res.tx }
+      ? { text: (action === "stop" ? "Stopped serving there" : "Collected "+amount(res.amount, previous.token)+" to "+res.to) + " · tx " + res.tx }
       : { text: res.error || "It did not go through", bad: true };
   } catch(e){ notes[key] = { text: e.message, bad: true }; }
   delete busy[key];

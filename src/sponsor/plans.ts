@@ -1,7 +1,7 @@
-import { getAddress } from "viem";
 import { config } from "../config.js";
 import { loadPlanConfig, planConfigExists } from "./planConfig.js";
 import { PricingModel, type SponsorRequirements } from "./listing.js";
+import { USDC } from "./tokens.js";
 
 /**
  * Single source of truth for this sponsor's identity + offers. Shared by the onboarding CLI
@@ -35,7 +35,7 @@ export const SPONSOR_PLANS: SponsorRequirements[] = fromConfigFile?.plans ?? [
     region: SPONSOR_PROFILE.region,
     supportedChains: [config.chainId],
     relayerEndpoint: SPONSOR_PROFILE.relayerEndpoint,
-    paymentToken: getAddress("0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359"), // USDC (Polygon)
+    paymentToken: USDC, // or any other ERC-20: then also `token: { symbol, decimals }`, from its contract
     model: PricingModel.BULK,
     priceBaseUnits: 10_000_000n, // $10.00
     quota: 1000n,
@@ -47,7 +47,7 @@ export const SPONSOR_PLANS: SponsorRequirements[] = fromConfigFile?.plans ?? [
     region: SPONSOR_PROFILE.region,
     supportedChains: [config.chainId],
     relayerEndpoint: SPONSOR_PROFILE.relayerEndpoint,
-    paymentToken: getAddress("0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359"),
+    paymentToken: USDC,
     model: PricingModel.PER_TXN,
     priceBaseUnits: 10_000n, // $0.01
     quota: 0n,

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { getAddress, isAddress, type Address, type Hex } from "viem";
 import { PricingModel, type CaveatPolicy, type SponsorRequirements } from "./listing.js";
+import { listedToken, tokenFromChain } from "./tokens.js";
 
 /**
  * File-based alternative to hand-editing plans.ts: `npm run sponsor:plans:configure` writes this,
@@ -21,7 +22,10 @@ export interface PlanConfigFile {
     name: string;
     region?: string;
     supportedChains: number[];
+    /** Any ERC-20. One that is not in src/sponsor/tokens.ts also needs its symbol and decimals, which plans:configure reads from it. */
     paymentToken: string;
+    tokenSymbol?: string;
+    tokenDecimals?: number;
     model: "PER_TXN" | "BULK" | "SUBSCRIPTION";
     priceBaseUnits: string;
     quota: string;
@@ -73,12 +77,18 @@ export function loadPlanConfig(path: URL = PLAN_CONFIG_PATH): { profile: PlanCon
         ? { spendCaps: p.caveats.spendCaps.map((c, j) => ({ token: address(c.token, `plans[${i}].caveats.spendCaps[${j}].token`), maxAmount: BigInt(c.maxAmount) })) }
         : {}),
     };
+    const paymentToken = address(p.paymentToken, `plans[${i}].paymentToken`);
+    if (!listedToken(paymentToken) && p.tokenDecimals === undefined) {
+      throw new Error(`sponsor.plans.json: plans[${i}] is paid in ${paymentToken}, so it needs tokenSymbol and tokenDecimals. Run \`npm run sponsor:plans:configure\` and keep the plan: it reads them from the token.`);
+    }
+    const token = listedToken(paymentToken) ?? tokenFromChain(paymentToken, p.tokenSymbol, p.tokenDecimals!);
     return {
       name: p.name,
       region: p.region ?? raw.profile.region,
       supportedChains: p.supportedChains,
       relayerEndpoint: raw.profile.relayerEndpoint,
-      paymentToken: address(p.paymentToken, `plans[${i}].paymentToken`),
+      paymentToken,
+      token: { symbol: token.symbol, decimals: token.decimals },
       model: MODEL[p.model],
       priceBaseUnits: BigInt(p.priceBaseUnits),
       quota: BigInt(p.quota),

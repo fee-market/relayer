@@ -18,6 +18,12 @@ export const fixtureInput = {
     { name: "Pay as you go", region: "eu-west", supportedChains: [137], relayerEndpoint: "https://relay.parity.example/relay", paymentToken: USDC, model: 0, priceBaseUnits: "10000", quota: "0", periodSeconds: "0", caveats: { restrictToRelayer: true, maxCalls: 1 } },
     { name: "Monthly unlimited", region: "eu-west", supportedChains: [137], relayerEndpoint: "https://relay.parity.example/relay", paymentToken: USDC, model: 2, priceBaseUnits: "25000000", quota: "0", periodSeconds: "2592000", caveats: { restrictToRelayer: true, maxCalls: 1, exactBatch: true, allowedTargets: [USDC] } },
     { name: "Capped subscription", region: "us-east", supportedChains: [137, 1], relayerEndpoint: "https://relay.parity.example/relay", paymentToken: USDC, model: 2, priceBaseUnits: "1500000", quota: "50", periodSeconds: "86400", caveats: { restrictToRelayer: true, allowedSelectors: ["0xa9059cbb"], spendCaps: [{ token: USDC, maxAmount: "5000000" }] } },
+    // Other payment tokens: one both sides list, one with 18 decimals and a price far below a cent, one known only from its contract,
+    // and one whose decimals are not known.
+    { name: "In USDT", region: "eu-west", supportedChains: [137], relayerEndpoint: "https://relay.parity.example/relay", paymentToken: "0xc2132D05D31c914a87C6611C10748AEb04B58e8F", model: 1, priceBaseUnits: "10500000", quota: "1000", periodSeconds: "0", caveats: { restrictToRelayer: true, maxCalls: 1 } },
+    { name: "In WETH", region: "eu-west", supportedChains: [137], relayerEndpoint: "https://relay.parity.example/relay", paymentToken: "0x7ceB23fD6bC0adD59E62ac25578270cFf1b9f619", model: 0, priceBaseUnits: "2500000000000", quota: "0", periodSeconds: "0", caveats: { restrictToRelayer: true, maxCalls: 1 } },
+    { name: "In another token", region: "eu-west", supportedChains: [137], relayerEndpoint: "https://relay.parity.example/relay", paymentToken: "0x00000000000000000000000000000000000F00d5", token: { symbol: "FOO", decimals: 18 }, model: 2, priceBaseUnits: "123456789012345678901", quota: "0", periodSeconds: "2592000", caveats: { restrictToRelayer: true, maxCalls: 1 } },
+    { name: "Unread token", region: "eu-west", supportedChains: [137], relayerEndpoint: "https://relay.parity.example/relay", paymentToken: "0x00000000000000000000000000000000000F00d5", model: 0, priceBaseUnits: "12", quota: "0", periodSeconds: "0", caveats: { restrictToRelayer: true, maxCalls: 1 } },
   ],
 } as const;
 

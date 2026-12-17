@@ -13,12 +13,12 @@ import { spawnSync } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { isAddress } from "viem";
+import { createPublicClient, formatUnits, http, isAddress, parseUnits } from "viem";
 import { writeEnvKey } from "../src/sponsor/envFile.js";
 import { PLAN_CONFIG_PATH, type PlanConfigFile } from "../src/sponsor/planConfig.js";
 import { publishedUrlProblem } from "../src/sponsor/flow.js";
+import { LISTED_TOKENS, USDC, listedToken, readToken, tokenLabel, type Token } from "../src/sponsor/tokens.js";
 
-const USDC_POLYGON = "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359";
 // --no-endpoint: the caller (scripts/vps/setup.sh) already brought HTTPS up and keeps the node running.
 const NO_ENDPOINT = process.argv.includes("--no-endpoint");
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -41,13 +41,41 @@ const askNumber = async (q: string, def: string) => {
     console.log("  please enter a number");
   }
 };
-const askAddress = async (q: string, def: string) => {
+/** A token's symbol and decimals: from the list, or from its own contract through RPC_URL. Never asked for or guessed. */
+async function lookUpToken(address: string): Promise<Token> {
+  const listed = listedToken(address);
+  if (listed) return listed;
+  const url = (process.env.RPC_URLS ?? "").split(",")[0].trim() || process.env.RPC_URL;
+  if (!url) throw new Error("set RPC_URL in .env first: the token's decimals are read from its contract");
+  return readToken(createPublicClient({ transport: http(url) }), address);
+}
+const askToken = async (q: string, def: string): Promise<Token> => {
   while (true) {
     const a = await ask(q, def);
-    if (isAddress(a)) return a;
-    console.log("  not a valid address");
+    const bySymbol = LISTED_TOKENS.find((t) => t.symbol.toLowerCase() === a.toLowerCase());
+    if (bySymbol) return bySymbol;
+    if (!isAddress(a, { strict: false })) {
+      console.log("  not a valid address");
+      continue;
+    }
+    try {
+      return await lookUpToken(a);
+    } catch (e) {
+      console.log(`  ${(e as Error).message}`);
+    }
   }
 };
+/** An amount typed in whole tokens, as the token's smallest units. */
+const askAmount = async (q: string, def: string, t: Token): Promise<bigint> => {
+  while (true) {
+    const a = await ask(q, def);
+    if (!/^\d+(\.\d+)?$/.test(a)) console.log("  please enter a plain number such as 10 or 0.01");
+    else if ((a.split(".")[1] ?? "").length > t.decimals) console.log(`  ${tokenLabel(t)} has ${t.decimals} decimal places`);
+    else return parseUnits(a, t.decimals);
+  }
+};
+/** What the plans file keeps about a token that is not listed. */
+const tokenFields = (t: Token) => (listedToken(t.address) ? {} : { tokenSymbol: t.symbol, tokenDecimals: t.decimals });
 
 /** Normalize to https://host — strip path and a mistaken trailing /relay (wallet adds routes). */
 function normalizePublicBase(raw: string): string {
@@ -131,7 +159,7 @@ async function main() {
   if (existing?.plans.length) {
     console.log(`\n── Existing plans (${existing.plans.length}) ──`);
     for (const p of existing.plans) {
-      if (await askYesNo(`Keep "${p.name}"?`, true)) plans.push(p);
+      if (await askYesNo(`Keep "${p.name}"?`, true)) plans.push(p.tokenDecimals === undefined ? { ...p, ...tokenFields(await lookUpToken(p.paymentToken)) } : p);
     }
   }
 
@@ -149,28 +177,32 @@ async function main() {
     const model: PlanConfigFile["plans"][number]["model"] =
       modelChoice === "2" ? "BULK" : modelChoice === "3" ? "SUBSCRIPTION" : "PER_TXN";
 
-    note("Token users pay with (Polygon USDC by default). Must match what your node accepts.");
-    const paymentToken = await askAddress("  Payment token address", USDC_POLYGON);
-    let priceUsd: string,
+    note(`Token users pay with: ${LISTED_TOKENS.map((t) => t.symbol).join(", ")}, or the address of any other ERC-20 on Polygon.`);
+    note("The curator reviews it with the plan. Tokens whose balances change by themselves (rebasing) do not work with the registry.");
+    const token = await askToken("  Payment token", "USDC");
+    const unit = tokenLabel(token);
+    console.log(`  → ${unit}, ${token.decimals} decimals, ${token.address}`);
+    const isUsdc = token.address === USDC;
+    let price: bigint,
       quota = "0",
       periodDays = "0";
     if (model === "PER_TXN") {
-      note("How much USDC (in dollars) to debit from the user's escrow for each sponsored send.");
-      priceUsd = await askNumber("  Price per transaction, in USD", "0.01");
+      note(`How much ${unit} to debit from the user's escrow for each sponsored send.`);
+      price = await askAmount(`  Price per transaction, in ${unit}`, isUsdc ? "0.01" : "", token);
     } else if (model === "BULK") {
       note("How many sponsored sends the user gets when they buy this bundle.");
       quota = await askNumber("  Bundle size (number of transactions)", "1000");
       note("One-time price for the whole bundle (debited when they subscribe).");
-      priceUsd = await askNumber(`  Price for the whole bundle of ${quota}, in USD`, "10");
+      price = await askAmount(`  Price for the whole bundle of ${quota}, in ${unit}`, isUsdc ? "10" : "", token);
     } else {
       note("Length of one billing period before the subscription expires.");
       periodDays = await askNumber("  Period length, in days", "30");
       note("Price charged for each period when the user subscribes / renews.");
-      priceUsd = await askNumber(`  Price per ${periodDays}-day period, in USD`, "25");
+      price = await askAmount(`  Price per ${periodDays}-day period, in ${unit}`, isUsdc ? "25" : "", token);
       note("Hard cap on sponsored sends in that period. 0 = unlimited (still gas-capped by your node).");
       quota = await askNumber("  Max transactions per period (0 = unlimited)", "0");
     }
-    const priceBaseUnits = String(Math.round(Number(priceUsd) * 1e6));
+    const priceBaseUnits = price.toString();
     const periodSeconds = String(Number(periodDays) * 86400);
 
     console.log("  Caveats — on-chain rules every user delegation must carry (protects you):");
@@ -179,7 +211,7 @@ async function main() {
     const exactBatch = await askYesNo("  Pin the exact batch (recommended)?", true);
     note("Max redemptions of ONE signed delegation. 1 = single-use (recommended: stops replay). Higher = same signature can be redeemed multiple times.");
     const maxCallsStr = await askNumber("  Max calls per delegation (1 = no replay)", "1");
-    note("Spend cap: optional extra limit on how much of a token the user's batch may move in that one redemption (e.g. max 50 USDC transfer). Usually leave off — escrow/plan price already limits what you earn.");
+    note("Spend cap: optional extra limit on how much of a token the user's batch may move in that one redemption (e.g. at most 50 of it). Usually leave off — escrow/plan price already limits what you earn.");
     const addSpendCap = await askYesNo("  Add a per-token spend cap?", false);
     const caveats: PlanConfigFile["plans"][number]["caveats"] = {
       restrictToRelayer: true,
@@ -188,24 +220,25 @@ async function main() {
     };
     if (addSpendCap) {
       note("Token whose transfers in the batch are capped (often the same as the payment token).");
-      const token = await askAddress("    Spend-cap token address", paymentToken);
+      const capToken = await askToken("    Spend-cap token", token.address);
       note("Max amount of that token the batch may spend/transfer in one redemption.");
-      const maxAmountUsd = await askNumber("    Max amount, in USD", "50");
-      caveats.spendCaps = [{ token, maxAmount: String(Math.round(Number(maxAmountUsd) * 1e6)) }];
+      const maxAmount = await askAmount(`    Max amount, in ${tokenLabel(capToken)}`, capToken.address === USDC ? "50" : "", capToken);
+      caveats.spendCaps = [{ token: capToken.address, maxAmount: maxAmount.toString() }];
     }
 
     plans.push({
       name: planName,
       region,
       supportedChains: [137],
-      paymentToken,
+      paymentToken: token.address,
+      ...tokenFields(token),
       model,
       priceBaseUnits,
       quota,
       periodSeconds,
       caveats,
     });
-    console.log(`  ✓ added "${planName}"\n`);
+    console.log(`  ✓ added "${planName}": ${formatUnits(price, token.decimals)} ${unit}\n`);
   }
 
   if (plans.length === 0) {
